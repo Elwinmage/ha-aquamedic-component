@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-shot injector for the "Maintenance" README section (7 languages).
+"""One-shot injector for the "Maintenance" README section (8 languages).
 
 Kept next to gen_maintenance_translations.py so the wording of the feature is
 reviewed in one place. The section is inserted right before the
@@ -38,6 +38,7 @@ FILES: dict[str, tuple[str, str]] = {
     "doc/de/README.de.md": ("de", "## Konfiguration"),
     "doc/es/README.es.md": ("es", "## Configuración"),
     "doc/it/README.it.md": ("it", "## Configurazione"),
+    "doc/nl/README.nl.md": ("nl", "## Configuratie"),
     "doc/pl/README.pl.md": ("pl", "## Konfiguracja"),
     "doc/pt/README.pt.md": ("pt", "## Configuração"),
 }
@@ -261,6 +262,49 @@ TEXT: dict[str, dict[str, Any]] = {
             "skimmer": "DC Runner (schiumatoio)",
         },
     },
+    "nl": {
+        "title": "Onderhoud",
+        "intro": (
+            "De integratie houdt de reinigings- en slijtagetaken van elke pomp "
+            "bij. Elke taak heeft drie entiteiten: een **knop** om vast te "
+            "leggen dat het werk gedaan is, een **schuifregelaar** om het "
+            "interval aan te passen en een **schakelaar** om de meldingen "
+            "ervan te dempen. Er gaat niets naar de cloud — de toestand wordt "
+            "lokaal opgeslagen, per configuratie-item."
+        ),
+        "role": (
+            "De DC Runner-opvoerpomp en de DC Skimmer delen dezelfde firmware "
+            "en dezelfde Gizwits-product key, de API kan ze dus niet uit "
+            "elkaar houden. Geef het één keer op met de keuzelijst "
+            "**Pomprol**: de takenlijst volgt (de integratie herlaadt zichzelf "
+            "om dit toe te passen). Zolang de rol *Niet ingesteld* is, heeft "
+            "een DC Runner geen onderhoudstaak. EcoDrift / SmartDrift-pompen "
+            "vragen er nooit om."
+        ),
+        "table_head": "| Pomp | Taak | Standaard | Bereik |",
+        "blueprint_title": "Meldingen",
+        "blueprint": (
+            "De integratie stuurt met opzet nooit zelf meldingen. Dat doet de "
+            "meegeleverde blueprint **Aqua Medic watch**, die ook "
+            "hardwarefouten en offline pompen afdekt. Klik op de knop "
+            "hieronder en bevestig de import in Home Assistant:"
+        ),
+        "blueprint_fr": (
+            "Een Franse versie is beschikbaar als [`aquamedic_alerts.fr.yaml`]"
+            f"({BLUEPRINT_DIR}/aquamedic_alerts.fr.yaml)."
+        ),
+        "card": (
+            "De taken verschijnen ook in de onderhoudsweergave van "
+            "[ha-reef-card](https://github.com/Elwinmage/ha-reef-card), naast "
+            "die van Red Sea: beide integraties publiceren hetzelfde "
+            "`reef_role`-entiteitscontract."
+        ),
+        "pumps": {
+            "drift": "EcoDrift / SmartDrift",
+            "return": "DC Runner (opvoer)",
+            "skimmer": "DC Runner (skimmer)",
+        },
+    },
     "pl": {
         "title": "Konserwacja",
         "intro": (
@@ -356,6 +400,7 @@ ROWS: list[tuple[str, dict[str, str], str, str]] = [
             "de": "Rotor und Filterkorb reinigen",
             "es": "Limpiar el rotor y la cesta de filtración",
             "it": "Pulire il rotore e il cestello filtrante",
+            "nl": "Rotor en filterkorf reinigen",
             "pl": "Wyczyść wirnik i kosz filtra",
             "pt": "Limpar o rotor e o cesto de filtragem",
         },
@@ -370,6 +415,7 @@ ROWS: list[tuple[str, dict[str, str], str, str]] = [
             "de": "Pumpe entkalken",
             "es": "Descalcificar la bomba",
             "it": "Decalcificare la pompa",
+            "nl": "Pomp ontkalken",
             "pl": "Odkamień pompę",
             "pt": "Descalcificar a bomba",
         },
@@ -384,6 +430,7 @@ ROWS: list[tuple[str, dict[str, str], str, str]] = [
             "de": "Rotor und Lager ersetzen",
             "es": "Sustituir el rotor y los rodamientos",
             "it": "Sostituire il rotore e i cuscinetti",
+            "nl": "Rotor en lagers vervangen",
             "pl": "Wymień wirnik i łożyska",
             "pt": "Substituir o rotor e os rolamentos",
         },
@@ -398,6 +445,7 @@ ROWS: list[tuple[str, dict[str, str], str, str]] = [
             "de": "Ansaugkorb reinigen",
             "es": "Limpiar la cesta de aspiración",
             "it": "Pulire il cestello di aspirazione",
+            "nl": "Aanzuigkorf reinigen",
             "pl": "Wyczyść kosz ssawny",
             "pt": "Limpar o cesto de aspiração",
         },
@@ -412,6 +460,7 @@ ROWS: list[tuple[str, dict[str, str], str, str]] = [
             "de": "Rotor und Pumpenkammer reinigen",
             "es": "Limpiar el rotor y la cámara de la bomba",
             "it": "Pulire il rotore e la camera della pompa",
+            "nl": "Rotor en pompkamer reinigen",
             "pl": "Wyczyść wirnik i komorę pompy",
             "pt": "Limpar o rotor e a câmara da bomba",
         },
@@ -426,6 +475,7 @@ ROWS: list[tuple[str, dict[str, str], str, str]] = [
             "de": "Rotor und Lager ersetzen",
             "es": "Sustituir el rotor y los rodamientos",
             "it": "Sostituire il rotore e i cuscinetti",
+            "nl": "Rotor en lagers vervangen",
             "pl": "Wymień wirnik i łożyska",
             "pt": "Substituir o rotor e os rolamentos",
         },
@@ -440,6 +490,7 @@ ROWS: list[tuple[str, dict[str, str], str, str]] = [
             "de": "Schaumtopf reinigen",
             "es": "Limpiar el vaso colector",
             "it": "Pulire il bicchiere di raccolta",
+            "nl": "Opvangbeker reinigen",
             "pl": "Wyczyść kubek odpieniacza",
             "pt": "Limpar o copo coletor",
         },
@@ -454,6 +505,7 @@ ROWS: list[tuple[str, dict[str, str], str, str]] = [
             "de": "Venturi und Luftschlauch reinigen",
             "es": "Limpiar el venturi y el tubo de aire",
             "it": "Pulire il venturi e il tubo dell'aria",
+            "nl": "Venturi en luchtslang reinigen",
             "pl": "Wyczyść venturi i wężyk powietrza",
             "pt": "Limpar o venturi e o tubo de ar",
         },
@@ -468,6 +520,7 @@ ROWS: list[tuple[str, dict[str, str], str, str]] = [
             "de": "Nadelrad reinigen",
             "es": "Limpiar el rotor de agujas",
             "it": "Pulire la girante ad aghi",
+            "nl": "Naaldrotor reinigen",
             "pl": "Wyczyść wirnik igiełkowy",
             "pt": "Limpar o rotor de agulhas",
         },
@@ -482,6 +535,7 @@ ROWS: list[tuple[str, dict[str, str], str, str]] = [
             "de": "Abschäumerkörper entkalken",
             "es": "Descalcificar el cuerpo del skimmer",
             "it": "Decalcificare il corpo dello schiumatoio",
+            "nl": "Skimmerbehuizing ontkalken",
             "pl": "Odkamień korpus odpieniacza",
             "pt": "Descalcificar o corpo do escumador",
         },
@@ -496,6 +550,7 @@ ROWS: list[tuple[str, dict[str, str], str, str]] = [
             "de": "Nadelrad und Lager ersetzen",
             "es": "Sustituir el rotor de agujas y los rodamientos",
             "it": "Sostituire la girante ad aghi e i cuscinetti",
+            "nl": "Naaldrotor en lagers vervangen",
             "pl": "Wymień wirnik igiełkowy i łożyska",
             "pt": "Substituir o rotor de agulhas e os rolamentos",
         },
@@ -521,6 +576,9 @@ UNIT_NOTE: dict[str, str] = {
     "it": "Valori in mesi salvo se seguiti da `w` (settimane). Aqua Medic non "
     "pubblica alcun intervallo numerico: questi valori derivano dalla pratica "
     "in acquario di barriera e sono regolabili pompa per pompa.",
+    "nl": "Waarden in maanden, tenzij gevolgd door `w` (weken). Aqua Medic "
+    "publiceert geen interval in cijfers; deze standaardwaarden komen uit de "
+    "praktijk van het rifaquarium en zijn allemaal per pomp aan te passen.",
     "pl": "Wartości w miesiącach, chyba że z `w` (tygodnie). Aqua Medic nie "
     "podaje żadnych liczb: te wartości pochodzą z praktyki akwarystyki rafowej "
     "i można je zmienić dla każdej pompy.",
