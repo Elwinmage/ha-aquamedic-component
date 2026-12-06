@@ -121,7 +121,7 @@ Your device is not supported? Please contact me.
 | Aqua Medic DC Runner series — skimmer pump | <img alt="skimmer" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/skimmer.png" width="200" /> | `DC_Runner` | `00276aa006684c05805c297f60058c3d` | ✅ |
 | Aqua Medic DC Runner (legacy / speculative) | | `DC_Runner` | `8879684725d14066922374e50889f893` | 🧪 |
 | Aqua Medic Reefdoser EVO 5 (5-channel dosing pump) | <img alt="Reefdoser EVO 5" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo5.png" width="200" /> | `Reef_Doser5` | `0c50e51476964bc18bf8efd9a7b5fc87` | 🧪 |
-| Aqua Medic Reefdoser EVO 3 (3-channel dosing pump) | <img alt="Reefdoser EVO 3" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo3.png" width="200" /> | — | — | 🧪 not tested yet on the EVO 3, please contact me |
+| Aqua Medic Reefdoser EVO 3 (3-channel dosing pump) | <img alt="Reefdoser EVO 3" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo3.png" width="200" /> | — | — | ✅ confirmed working by a user |
 
 > The DC Runner **return pump** and **skimmer pump** share the same firmware and Gizwits product key. They expose an identical datapoint set (verified against two independent real-device captures) and are handled by the same code path — the two rows above are the same device with different pump heads. In Home Assistant they both appear as model *DC Runner*; use the device alias to distinguish which pump is which.
 >
@@ -296,7 +296,7 @@ data:
 
 ## Reefdoser EVO 5 (dosing pump)
 
-> 🧪 Added from the datapoint list and a status read reported by a user of a real unit (cloud region EU). Entities and the dose program follow that capture; please report anything that behaves differently on your pump.
+> 🧪 Added from the datapoint list and a status read reported by a user of a real unit (cloud region EU). Entities and the dose program follow that capture; please report anything that behaves differently on your pump. The EVO 3 (3 channels) has been confirmed working by a user: it exposes channels 1–3 only.
 
 #### Entities
 

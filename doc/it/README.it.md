@@ -120,7 +120,7 @@ Il tuo dispositivo non è supportato? Contattami.
 | Aqua Medic DC Runner x.1 / x.2 / x.3 (pompa di ritorno) | <img width="368" height="441" alt="image" src="https://github.com/user-attachments/assets/99d5e986-a100-41b9-94dd-30b38d9b3661" /> | `DC_Runner` | `8879684725d14066922374e50889f893` | 🧪 |
 | Aqua Medic DC Runner (pompa per schiumatoio) | <img alt="schiumatoio" src="doc/img/skimmer.png" width="200" /> | `DC_Runner` | `00276aa006684c05805c297f60058c3d` | ✅ |
 | Aqua Medic Reefdoser EVO 5 (pompa dosatrice a 5 canali) | <img alt="Reefdoser EVO 5" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo5.png" width="200" /> | `Reef_Doser5` | `0c50e51476964bc18bf8efd9a7b5fc87` | 🧪 |
-| Aqua Medic Reefdoser EVO 3 (pompa dosatrice a 3 canali) | <img alt="Reefdoser EVO 3" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo3.png" width="200" /> | — | — | 🧪 non ancora testato sulla EVO 3, contattatemi |
+| Aqua Medic Reefdoser EVO 3 (pompa dosatrice a 3 canali) | <img alt="Reefdoser EVO 3" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo3.png" width="200" /> | — | — | ✅ funzionamento confermato da un utente |
 
 Tutti questi dispositivi utilizzano la piattaforma IoT Gizwits (lo stesso backend dell'app ufficiale Aqua Medic). Il supporto per ulteriori dispositivi potrà essere aggiunto nelle versioni future.
 
@@ -305,7 +305,7 @@ data:
 
 ## Reefdoser EVO 5 (pompa dosatrice)
 
-> 🧪 Aggiunta in base all'elenco dei datapoint e a una lettura di stato segnalati da un utente di un dispositivo reale (regione cloud EU). Le entità e il programma di dosaggio seguono quella cattura: segnalate ogni comportamento diverso sulla vostra pompa.
+> 🧪 Aggiunta in base all'elenco dei datapoint e a una lettura di stato segnalati da un utente di un dispositivo reale (regione cloud EU). Le entità e il programma di dosaggio seguono quella cattura: segnalate ogni comportamento diverso sulla vostra pompa. La EVO 3 (3 canali) è stata confermata funzionante da un utente: espone solo i canali da 1 a 3.
 
 #### Entità
 
