@@ -17,6 +17,7 @@ from .const import (
     CONF_ACCESS_TOKEN,
     CONF_API_MODE,
     CONF_DEVICE_LIST_API,
+    CONF_LOCAL_DEVICES,
     CONF_LOCAL_HOSTS,
     CONF_PASSWORD,
     CONF_REFRESH_TOKEN,
@@ -30,6 +31,8 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import AquaMedicCoordinator
+from .datapoints import load_documents
+from .local_client import LocalOnlyClient
 from .maintenance import MaintenanceStore
 from .services import async_register_services, async_unregister_services
 
@@ -118,10 +121,24 @@ def _persist_client_tokens(
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Aqua Medic from a config entry."""
+    interval = entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+    local_devices = entry.data.get(CONF_LOCAL_DEVICES)
+    if local_devices is not None:
+        # Pumps set up by their address: no account, hence no cloud to log in
+        # to. Their datapoint layouts come with the integration.
+        documents = await hass.async_add_executor_job(load_documents)
+        coordinator = AquaMedicCoordinator(
+            hass,
+            LocalOnlyClient(local_devices, documents),
+            scan_interval=interval,
+            entry_id=entry.entry_id,
+            local_only=True,
+        )
+        return await _async_finish_setup(hass, entry, coordinator, "the local network")
+
     username = entry.data[CONF_USERNAME]
     password = entry.data[CONF_PASSWORD]
     region = entry.data[CONF_REGION]
-    interval = entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
     sim_host = entry.data.get(CONF_SIM_HOST)
 
     session = async_get_clientsession(hass)
@@ -170,7 +187,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         entry_id=entry.entry_id,
         local_hosts=entry.data.get(CONF_LOCAL_HOSTS, []),
     )
+    return await _async_finish_setup(hass, entry, coordinator, f"'{username}'")
 
+
+async def _async_finish_setup(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    coordinator: AquaMedicCoordinator,
+    owner: str,
+) -> bool:
+    """First refresh, then the platforms: common to both kinds of entry."""
     # Maintenance state must be loaded before the platforms are forwarded:
     # the task list of a DC Runner depends on the pump role stored here.
     maintenance = MaintenanceStore(hass, entry.entry_id)
@@ -181,10 +207,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     if coordinator.data:
         _LOGGER.info(
-            "[Aqua Medic] %d device(s) for '%s' | interval=%ds",
+            "[Aqua Medic] %d device(s) for %s | interval=%ds",
             len(coordinator.data),
-            username,
-            interval,
+            owner,
+            entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
         )
         for did, dev in coordinator.data.items():
             _LOGGER.info(

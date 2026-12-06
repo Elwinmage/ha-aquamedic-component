@@ -11,8 +11,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .client import AquaMedicAuthError, AquaMedicClient, AquaMedicConnectionError
-from .const import DEFAULT_SCAN_INTERVAL, DOMAIN, SMARTDRIFT_PRODUCT_KEY
-from .local import LocalError, LocalPump, LocalSchema, async_discover
+from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
+from .local import LocalError, LocalPump, LocalSchema, async_discover, writable_for
+from .local_client import LocalOnlyClient
 from .maintenance import MaintenanceStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -78,24 +79,31 @@ class AquaMedicCoordinator(DataUpdateCoordinator[dict[str, AquaMedicDeviceData]]
                          ephemeral store.
     ``entry_id``       — owning config entry, needed to reload the entry when
                          the user changes a pump role.
+    ``local_only``     — True when the pumps were set up by their address,
+                         without an account: there is then no cloud behind
+                         the client (see local_client.py), every control goes
+                         to the pump and a failure is final.
     """
 
     def __init__(
         self,
         hass: HomeAssistant,
-        client: AquaMedicClient,
+        client: AquaMedicClient | LocalOnlyClient,
         scan_interval: int = DEFAULT_SCAN_INTERVAL,
         entry_id: str | None = None,
         local_hosts: list[str] | None = None,
+        local_only: bool = False,
     ) -> None:
         self._client = client
         self.entry_id = entry_id
+        self._local_only = local_only
         # Pumps reachable on the LAN: hosts still to identify, then did → pump.
         self._unbound_hosts: list[str] = list(local_hosts or [])
+        # Reading is the same protocol for every product. Writing is limited
+        # to the controls checked on a real pump of the product (see
+        # local.LOCAL_WRITABLE) as long as the cloud can take the others:
+        # each LocalPump knows its own.
         self._local: dict[str, LocalPump] = {}
-        # Pumps whose controls are sent locally. Reading is the same protocol
-        # for every product; writing has only been checked on the SmartDrift.
-        self._local_writes: set[str] = set()
         self._schemas: dict[str, LocalSchema] = {}
         self._local_failing: set[str] = set()
         self._devices_cache: list[dict] = []
@@ -164,10 +172,14 @@ class AquaMedicCoordinator(DataUpdateCoordinator[dict[str, AquaMedicDeviceData]]
     async def _send_control(self, did: str, attrs: dict[str, Any]) -> None:
         """Send a command on the local network when possible, else by the cloud."""
         pump = self._local.get(did)
-        if pump is not None and did in self._local_writes and pump.can_write(attrs):
+        if pump is not None and pump.can_write(attrs):
             try:
                 await pump.async_write(attrs)
             except LocalError as exc:
+                if self._local_only:
+                    raise AquaMedicConnectionError(
+                        f"Local write to {did} failed: {exc}"
+                    ) from exc
                 _LOGGER.warning(
                     "Local write to %s failed (%s), sending it through the cloud",
                     did,
@@ -179,8 +191,29 @@ class AquaMedicCoordinator(DataUpdateCoordinator[dict[str, AquaMedicDeviceData]]
 
     # ── Local network ─────────────────────────────────────────────────────────
 
+    async def _async_bind(
+        self, host: str, device: dict, *, all_controls: bool = False
+    ) -> bool:
+        """Reach *device* at *host* from now on; False without its layout."""
+        did = device["did"]
+        product_key = device.get("product_key") or ""
+        schema = await self._async_schema(product_key)
+        if schema is None:
+            return False
+        writable = schema.writable if all_controls else writable_for(product_key)
+        self._local[did] = LocalPump(host, schema, writable=writable)
+        _LOGGER.info("[Aqua Medic] Local access to %s at %s", did, host)
+        return True
+
     async def _async_bind_local(self, devices: list[dict]) -> None:
         """Match the configured addresses with the pumps of the account."""
+        # A pump set up by its address comes with it: nothing to look for.
+        # It has no cloud to take the controls not checked on a real pump, so
+        # every datapoint it declares writable is sent to it.
+        for device in devices:
+            host = device.get("local_host")
+            if host and device.get("did") not in self._local:
+                await self._async_bind(host, device, all_controls=True)
         if not self._unbound_hosts:
             return
         known = {d.get("did"): d for d in devices}
@@ -199,14 +232,8 @@ class AquaMedicCoordinator(DataUpdateCoordinator[dict[str, AquaMedicDeviceData]]
                 )
                 self._unbound_hosts.remove(host)
                 continue
-            schema = await self._async_schema(device.get("product_key") or "")
-            if schema is None:
-                continue
-            self._local[did] = LocalPump(host, schema)
-            if device.get("product_key") == SMARTDRIFT_PRODUCT_KEY:
-                self._local_writes.add(did)
-            self._unbound_hosts.remove(host)
-            _LOGGER.info("[Aqua Medic] Local access to %s at %s", did, host)
+            if await self._async_bind(host, device):
+                self._unbound_hosts.remove(host)
 
     async def _async_schema(self, product_key: str) -> LocalSchema | None:
         """Datapoint layout of a product, fetched once from the cloud."""
@@ -230,10 +257,13 @@ class AquaMedicCoordinator(DataUpdateCoordinator[dict[str, AquaMedicDeviceData]]
         except LocalError as exc:
             if did not in self._local_failing:
                 _LOGGER.warning(
-                    "Local read of %s at %s failed (%s): using the cloud",
+                    "Local read of %s at %s failed (%s): %s",
                     data.name,
                     pump.host,
                     exc,
+                    "the pump is unavailable"
+                    if self._local_only
+                    else "using the cloud",
                 )
                 self._local_failing.add(did)
             return

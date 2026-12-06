@@ -12,6 +12,8 @@ import pytest
 
 from custom_components.aquamedic import local
 from custom_components.aquamedic.const import (
+    DC_RUNNER_SERIES_PRODUCT_KEY,
+    REEFDOSER_EVO3_PRODUCT_KEY,
     REEFDOSER_EVO5_PRODUCT_KEY,
     SMARTDRIFT_PRODUCT_KEY,
 )
@@ -19,10 +21,13 @@ from custom_components.aquamedic.local import (
     LocalError,
     LocalPump,
     LocalSchema,
+    LocalStall,
     async_discover,
+    async_identify,
     build_packet,
     split_packet,
     status_from_packet,
+    writable_for,
 )
 
 CAPTURE = next(
@@ -96,9 +101,23 @@ class FakePump:
         self.answer_reads = True
         self.apply_writes = True
         self.garbage_first = False
+        self.chatty_reads = False
         self.chatty_writes = False
         self.hang_up_after_login = False
         self.refuse_connections = False
+        # Like the DC Runner and the Reefdoser as far as they were checked:
+        # only the read without a sequence number is answered...
+        self.plain_reads_only = False
+        # ...and a write is acknowledged without the new status.
+        self.ack_only_writes = False
+        self.answer_plain = True
+        # Module information (None: the pump does not answer the request).
+        self.module: bytes | None = None
+        # Number of connections that hang up after the login, then behave.
+        self.stalls = 0
+        self.connections = 0
+        self.plain_reads = 0
+        self.numbered_reads = 0
         self.writes: list[tuple[bytes, bytes]] = []
 
     def set(self, **values: int) -> None:
@@ -108,6 +127,7 @@ class FakePump:
     async def open_connection(
         self, _host: str, _port: int
     ) -> tuple[FakeReader, FakeWriter]:
+        self.connections += 1
         if self.refuse_connections:
             raise ConnectionRefusedError("refused")
         reader = FakeReader()
@@ -131,16 +151,35 @@ class FakePump:
                     local.CMD_LOGIN_RESP, b"\x00" if self.login_ok else b"\x01"
                 )
             )
-            if self.hang_up_after_login:
+            if self.hang_up_after_login or self.stalls > 0:
+                self.stalls -= 1
                 reader.put(b"")
+        elif cmd == local.CMD_MODULE_INFO:
+            if self.module is not None:
+                reader.put(build_packet(local.CMD_MODULE_INFO_REPLY, self.module))
+        elif cmd == local.CMD_P0_PLAIN:
+            self.plain_reads += 1
+            if (
+                payload[:1] == bytes([local.ACTION_READ])
+                and self.answer_reads
+                and self.answer_plain
+            ):
+                reader.put(
+                    build_packet(0x0091, bytes([local.ACTION_READ_REPLY]) + self.status)
+                )
         elif cmd == local.CMD_P0:
             sn, action = payload[:4], payload[4]
-            if action == local.ACTION_READ and self.answer_reads:
-                reader.put(
-                    build_packet(
-                        0x0094, sn + bytes([local.ACTION_READ_REPLY]) + self.status
+            if action == local.ACTION_READ:
+                self.numbered_reads += 1
+                if self.chatty_reads:
+                    # A pong, then a bare acknowledgement: neither is a status.
+                    reader.put(build_packet(0x0016) + build_packet(0x0094, sn))
+                if self.answer_reads and not self.plain_reads_only:
+                    reader.put(
+                        build_packet(
+                            0x0094, sn + bytes([local.ACTION_READ_REPLY]) + self.status
+                        )
                     )
-                )
             elif action == local.ACTION_WRITE:
                 size = self.schema.flag_bytes
                 flags = payload[5 : 5 + size]
@@ -150,6 +189,13 @@ class FakePump:
                     self.status = data + self.status[len(data) :]
                 if self.chatty_writes:
                     reader.put(build_packet(0x0016))  # a pong, not a status
+                if self.ack_only_writes:
+                    # A bare acknowledgement, with the flag byte a real DC
+                    # Runner sets in it.
+                    ack = bytearray(build_packet(0x0094, sn))
+                    ack[5] = 0x01
+                    reader.put(bytes(ack))
+                    return
                 reader.put(
                     build_packet(
                         0x0094, sn + bytes([local.ACTION_REPORT]) + self.status
@@ -164,10 +210,22 @@ def pump(schema, monkeypatch):
     return fake
 
 
+@pytest.fixture(autouse=True)
+def short_waits(monkeypatch):
+    """Do not wait a whole second before asking a silent pump again."""
+    monkeypatch.setattr(local, "STATUS_ASK_DELAY", 0.05)
+    monkeypatch.setattr(local, "RETRY_PAUSE", 0.0)
+
+
 def _client(
-    _fake: FakePump, schema: LocalSchema, timeout: float = TIMEOUT
+    _fake: FakePump,
+    schema: LocalSchema,
+    timeout: float = TIMEOUT,
+    product_key: str = SMARTDRIFT_PRODUCT_KEY,
 ) -> LocalPump:
-    return LocalPump("127.0.0.1", schema, timeout=timeout)
+    return LocalPump(
+        "127.0.0.1", schema, writable=writable_for(product_key), timeout=timeout
+    )
 
 
 # ── Framing ───────────────────────────────────────────────────────────────────
@@ -369,6 +427,13 @@ async def test_read_returns_every_datapoint(pump, schema):
     assert values["Mode"] == 3
 
 
+async def test_read_waits_through_packets_that_are_not_a_status(pump, schema):
+    pump.chatty_reads = True
+    pump.set(Flow=37)
+    assert (await _client(pump, schema).async_read())["Flow"] == 37
+    assert pump.connections == 1
+
+
 async def test_read_survives_garbage_on_the_wire(pump, schema):
     pump.garbage_first = True
     assert (await _client(pump, schema).async_read())["Flow"] == 0
@@ -411,12 +476,77 @@ async def test_read_gets_no_status(pump, schema):
     pump.answer_reads = False
     with pytest.raises(LocalError, match="no status"):
         await _client(pump, schema, timeout=0.3).async_read()
+    # Both requests were tried, on the first connection and on the retry.
+    assert pump.plain_reads == 2
+    assert pump.connections == 2
 
 
 async def test_read_fails_when_the_pump_hangs_up(pump, schema):
     pump.hang_up_after_login = True
-    with pytest.raises(LocalError, match="closed the connection"):
+    with pytest.raises(LocalStall, match="closed the connection"):
         await _client(pump, schema).async_read()
+    assert pump.connections == 2
+
+
+async def test_a_pump_answering_at_once_is_not_asked_twice(pump, schema):
+    await _client(pump, schema).async_read()
+    assert pump.plain_reads == 0
+    assert pump.connections == 1
+
+
+async def test_read_falls_back_to_the_request_without_a_number(pump, schema):
+    """The read the DC Runner and the Reefdoser are known to answer."""
+    pump.plain_reads_only = True
+    pump.set(Flow=61)
+    assert (await _client(pump, schema).async_read())["Flow"] == 61
+    assert (pump.numbered_reads, pump.plain_reads) == (1, 1)
+
+
+async def test_the_request_a_pump_answers_goes_first_from_then_on(pump, schema):
+    """A pump is not made to wait for the fallback at every read."""
+    pump.plain_reads_only = True
+    client = _client(pump, schema)
+    await client.async_read()
+    await client.async_read()
+    await client.async_write({"FeedTime": 9})
+    # Only the very first read tried the numbered request.
+    assert pump.numbered_reads == 1
+    assert pump.plain_reads == 3
+    # A pump that answers the numbered request again is followed too.
+    pump.plain_reads_only = False
+    pump.answer_plain = False
+    await client.async_read()
+    assert pump.numbered_reads == 2
+    await client.async_read()
+    assert (pump.numbered_reads, pump.plain_reads) == (3, 4)
+
+
+async def test_a_report_does_not_tell_which_request_the_pump_answers(pump, schema):
+    session = local._Session(FakeReader(), None, 0.3)  # type: ignore[arg-type]
+    report = bytes([local.ACTION_REPORT]) + bytes(schema.length)
+
+    async def ignore(_packet: bytes) -> None:
+        return None
+
+    session._send = ignore  # type: ignore[method-assign]
+    session._reader.put(build_packet(0x0091, report))
+    assert await session.read_status(schema.length) == bytes(schema.length)
+    assert session.plain_first is False
+
+
+async def test_a_stalled_read_is_tried_again_on_a_new_connection(pump, schema):
+    pump.stalls = 1
+    pump.set(Flow=42)
+    assert (await _client(pump, schema).async_read())["Flow"] == 42
+    assert pump.connections == 2
+
+
+async def test_an_unreachable_pump_is_not_tried_twice(pump, schema):
+    pump.refuse_connections = True
+    with pytest.raises(LocalError, match="cannot connect") as caught:
+        await _client(pump, schema).async_read()
+    assert not isinstance(caught.value, LocalStall)
+    assert pump.connections == 1
 
 
 async def test_a_dropped_connection_while_sending_is_reported(schema):
@@ -442,11 +572,30 @@ async def test_a_reset_while_receiving_is_reported(schema):
 # ── Writes ────────────────────────────────────────────────────────────────────
 
 
-def test_can_write_only_the_confirmed_controls():
-    assert LocalPump.can_write({"Flow": 40, "Frequency": 30})
-    assert LocalPump.can_write({"TimerON": True})
-    assert not LocalPump.can_write({})
-    assert not LocalPump.can_write({"Flow": 40, "AutoTime00": "00"})
+def test_can_write_only_the_confirmed_controls(pump, schema):
+    drift = _client(pump, schema)
+    assert drift.can_write({"Flow": 40, "Frequency": 30})
+    assert drift.can_write({"TimerON": True})
+    assert not drift.can_write({})
+    assert not drift.can_write({"Flow": 40, "AutoTime00": "00"})
+    # No control is confirmed for a product that is not listed.
+    assert not LocalPump("127.0.0.1", schema).can_write({"Flow": 40})
+
+
+def test_the_confirmed_controls_depend_on_the_product():
+    assert "Flow" in writable_for(SMARTDRIFT_PRODUCT_KEY)
+    assert writable_for(DC_RUNNER_SERIES_PRODUCT_KEY) == {"SwitchON", "Motor_Speed"}
+    doser = writable_for(REEFDOSER_EVO3_PRODUCT_KEY)
+    assert {"switch", "channe1", "IntervalT2", "CH3SWTime"} <= doser
+    # Calibration, the schedule switch and the channels the pump does not have.
+    assert not {"CALSW", "CALSet", "Calib1", "Timer1ON", "channe4"} & doser
+    # The EVO 5 has the same controls, on five channels.
+    evo5 = writable_for(REEFDOSER_EVO5_PRODUCT_KEY)
+    assert doser < evo5
+    assert {"channe5", "IntervalT4", "CH5SWTime"} <= evo5
+    assert not {"CALSW", "CALSet", "Calib1", "Timer5ON"} & evo5
+    assert writable_for("unknown") == frozenset()
+    assert writable_for(None) == frozenset()
 
 
 async def test_write_changes_the_pump_and_returns_what_it_reports(pump, schema):
@@ -499,6 +648,70 @@ async def test_an_unsupported_write_is_refused_before_connecting(pump, schema):
     pump.refuse_connections = True  # never reached
     with pytest.raises(LocalError, match="not writable locally"):
         await _client(pump, schema).async_write({"AutoTime00": "00"})
+    assert pump.connections == 0
+
+
+async def test_a_write_only_acknowledged_is_checked_by_asking_the_status(pump, schema):
+    pump.ack_only_writes = True
+    pump.set(FeedTime=10)
+    values = await _client(pump, schema).async_write({"FeedTime": 14})
+    assert values["FeedTime"] == 14
+
+
+async def test_a_write_is_checked_with_the_request_the_pump_answers(pump, schema):
+    pump.ack_only_writes = True
+    pump.plain_reads_only = True
+    values = await _client(pump, schema).async_write({"FeedTime": 15})
+    assert values["FeedTime"] == 15
+    # One plain read before the write, at least one after it.
+    assert pump.plain_reads >= 2
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "message"),
+    [
+        ("Nope", 1, "cannot be written"),  # not a datapoint of the pump
+        ("Fault_UART", 1, "cannot be written"),  # read only
+        ("Flow", "fast", "unusable value"),
+        ("Flow", None, "unusable value"),
+        ("Flow", 256, "out of range"),
+        ("Flow", -1, "out of range"),
+        ("Mode", 4, "out of range"),  # a 2-bit field
+        ("AutoTime00", "zz", "unusable value"),
+        ("AutoTime00", 12, "unusable value"),
+        ("AutoTime00", "00" * 9, "too long"),  # the slot is 8 bytes long
+    ],
+)
+def test_a_value_the_pump_cannot_hold_is_refused(schema, name, value, message):
+    with pytest.raises(LocalError, match=message):
+        schema.wire_value(name, value)
+    with pytest.raises(LocalError, match=message):
+        schema.encode_write(bytes(schema.length), {name: value})
+
+
+def test_wire_values_are_the_ones_decode_reports(schema):
+    assert schema.wire_value("SwitchON", True) == 1
+    assert schema.wire_value("Flow", 40.0) == 40
+    assert schema.wire_value("Mode", "3") == 3
+    # A binary datapoint is the hex string of the whole field.
+    assert schema.wire_value("AutoTime00", "AB01") == "ab01" + "00" * 6
+
+
+def test_a_status_matches_numbers_and_binary_values(schema):
+    _flags, data = schema.encode_write(
+        bytes(schema.length), {"TimerON": 1, "Flow": 40, "AutoTime00": "0102"}
+    )
+    status = data + bytes(schema.length - len(data))
+    slot = "0102" + "00" * 6
+    assert schema.matches(status, {"TimerON": 1, "Flow": 40, "AutoTime00": slot})
+    assert not schema.matches(status, {"TimerON": 0})
+    assert not schema.matches(status, {"AutoTime00": "00" * 8})
+
+
+async def test_a_bad_value_is_refused_before_connecting(pump, schema):
+    with pytest.raises(LocalError, match="out of range"):
+        await _client(pump, schema).async_write({"Flow": 300})
+    assert pump.connections == 0
 
 
 # ── Reefdoser EVO 5 (layout of the datapoint document supplied by a user) ─────
@@ -545,3 +758,276 @@ def test_doser_decodes_the_tail(doser_schema):
     assert values["OpenCircuit"] is True
     assert values["Fault_UART"] is False
     assert len(values["CH5SWTime"]) == 192
+
+
+# ── DC Runner 2.3 and Reefdoser EVO 3 (checked by the Aqua-Medic-Local project) ─
+#
+# The frames below are the ones that project sends to the real pumps: they are
+# the reference the schema-driven encoder must reproduce.
+
+
+def _capture(product_key: str) -> LocalSchema:
+    path = next(
+        pathlib.Path(__file__).parent.parent.glob(
+            f"scripts/devices_datapoints/*_{product_key}.json"
+        )
+    )
+    return LocalSchema(json.loads(path.read_text(encoding="utf-8")))
+
+
+@pytest.fixture(scope="module")
+def runner_schema() -> LocalSchema:
+    return _capture(DC_RUNNER_SERIES_PRODUCT_KEY)
+
+
+@pytest.fixture(scope="module")
+def evo3_schema() -> LocalSchema:
+    return _capture(REEFDOSER_EVO3_PRODUCT_KEY)
+
+
+def _fake(schema: LocalSchema, monkeypatch) -> FakePump:
+    fake = FakePump(schema)
+    monkeypatch.setattr(asyncio, "open_connection", fake.open_connection)
+    return fake
+
+
+def test_runner_schema_layout(runner_schema):
+    assert runner_schema.length == 302
+    assert runner_schema.write_length == 301
+    assert runner_schema.flag_bytes == 8
+
+
+def test_runner_frames_are_the_ones_checked_on_the_pump(runner_schema):
+    blank = bytes(runner_schema.length)
+    # Speed 40 %: flag of datapoint 5, value in the second byte.
+    flags, data = runner_schema.encode_write(blank, {"Motor_Speed": 40})
+    assert flags == bytes(7) + b"\x20"
+    assert data == bytes([0, 40]) + bytes(299)
+    # Power on: flag of datapoint 0, bit 0 of the first byte.
+    flags, data = runner_schema.encode_write(blank, {"SwitchON": 1})
+    assert flags == bytes(7) + b"\x01"
+    assert data == bytes([1]) + bytes(300)
+    # The whole packet, with its two-byte length (317 bytes).
+    payload = struct.pack(">I", 1) + bytes([local.ACTION_WRITE]) + flags + data
+    packet = build_packet(local.CMD_P0, payload)
+    assert packet[:14].hex(" ") == "00 00 00 03 bd 02 00 00 93 00 00 00 01 01"
+    assert len(packet) == 6 + 317
+
+
+def test_runner_status_is_decoded_like_on_the_pump(runner_schema):
+    # Byte 0: power and the other switches. Byte 1: the speed.
+    status = bytes([0x11, 40]) + bytes(runner_schema.length - 2)
+    values = runner_schema.decode(status)
+    assert values["SwitchON"] is True
+    assert values["Motor_Speed"] == 40
+    assert values["AutoMode"] == 1
+
+
+async def test_runner_speed_is_written_locally(runner_schema, monkeypatch):
+    fake = _fake(runner_schema, monkeypatch)
+    fake.plain_reads_only = True
+    fake.ack_only_writes = True
+    fake.set(SwitchON=1, Motor_Speed=60)
+    client = _client(fake, runner_schema, product_key=DC_RUNNER_SERIES_PRODUCT_KEY)
+    values = await client.async_write({"Motor_Speed": 45})
+    assert values["Motor_Speed"] == 45
+    assert values["SwitchON"] is True
+    flags, data = fake.writes[0]
+    assert flags == bytes(7) + b"\x20"
+    # The rest of the block is the last status, so nothing else changes.
+    assert data[:2] == bytes([1, 45])
+    assert not client.can_write({"FeedSwitch": 1})
+
+
+def test_evo3_schema_layout(evo3_schema):
+    assert evo3_schema.length == 305
+    # Everything up to the date and time datapoints is writable.
+    assert evo3_schema.write_length == 302
+    assert evo3_schema.flag_bytes == 3
+    assert [a["name"] for a in evo3_schema.attrs if a["name"].endswith("SWTime")] == [
+        "CH1SWTime",
+        "CH2SWTime",
+        "CH3SWTime",
+    ]
+
+
+def test_evo3_status_is_decoded_like_on_the_pump(evo3_schema):
+    """Status layout read from a real EVO 3 by the Aqua-Medic-Local project."""
+    table = bytes.fromhex("0d0b0002") + bytes(92)  # slot 1: 13:11, 2 ml
+    status = (
+        # Calibration channel 3, then power, manual run of channel 3, the
+        # schedules of channels 1 and 2 (0x39 on the real pump).
+        bytes([0x02, 0x39])
+        + bytes([4, 3, 0])  # intervals
+        + bytes([50])  # calibration amount
+        + bytes(96)
+        + table
+        + bytes(96)
+        + bytes(8)  # date and time
+        + bytes([77, 0, 1])  # calibration time, open circuit, UART fault
+    )
+    assert len(status) == evo3_schema.length
+    values = evo3_schema.decode(status)
+    assert values["switch"] is True
+    assert [values[f"channe{n}"] for n in (1, 2, 3)] == [False, False, True]
+    assert [values[f"Timer{n}ON"] for n in (1, 2, 3)] == [True, True, False]
+    assert values["CALSW"] is False
+    assert values["CALSet"] == 2
+    assert [values[f"IntervalT{n}"] for n in (1, 2, 3)] == [4, 3, 0]
+    assert values["Calib1"] == 50
+    assert values["CH2SWTime"] == table.hex()
+    assert values["time1"] == 77
+    assert values["OpenCircuit"] is False
+    assert values["Fault_UART"] is True
+
+
+def test_evo3_frames_are_the_ones_checked_on_the_pump(evo3_schema):
+    blank = bytes(evo3_schema.length)
+    # Manual run of channel 3: flag 8, bit 3 of the low byte of the word.
+    flags, data = evo3_schema.encode_write(blank, {"channe3": 1})
+    assert flags == (8).to_bytes(3, "big")
+    assert data == bytes([0, 8]) + bytes(300)
+    # Power.
+    flags, data = evo3_schema.encode_write(blank, {"switch": 1})
+    assert flags == (1).to_bytes(3, "big")
+    assert data == bytes([0, 1]) + bytes(300)
+    # Interval of channel 2: datapoint 10, byte 3.
+    flags, data = evo3_schema.encode_write(blank, {"IntervalT2": 30})
+    assert flags == (1 << 10).to_bytes(3, "big")
+    assert data == bytes([0, 0, 0, 30]) + bytes(298)
+    # Dose table of channel 2: datapoint 14, 96 bytes from byte 102.
+    table = bytes.fromhex("0b000001 0a1e0003") + bytes(84) + bytes.fromhex("16000004")
+    flags, data = evo3_schema.encode_write(blank, {"CH2SWTime": table.hex()})
+    assert flags == (16384).to_bytes(3, "big")
+    assert data == bytes(102) + table + bytes(104)
+    # The whole packet, with its two-byte length (313 bytes).
+    payload = struct.pack(">I", 7) + bytes([local.ACTION_WRITE]) + flags + data
+    packet = build_packet(local.CMD_P0, payload)
+    assert packet[:9].hex(" ") == "00 00 00 03 b9 02 00 00 93"
+    assert len(packet) == 6 + 313
+
+
+async def test_evo3_dose_table_is_written_locally(evo3_schema, monkeypatch):
+    fake = _fake(evo3_schema, monkeypatch)
+    fake.plain_reads_only = True
+    fake.ack_only_writes = True
+    fake.set(switch=1, Timer1ON=1, IntervalT1=2)
+    client = _client(fake, evo3_schema, product_key=REEFDOSER_EVO3_PRODUCT_KEY)
+    # 08:00 and 20:00, 5 ml each, as doser.encode_table() writes it.
+    table = (bytes.fromhex("08000005 14000005") + bytes(88)).hex()
+    values = await client.async_write({"CH1SWTime": table})
+    assert values["CH1SWTime"] == table
+    # What was not written is left as it was.
+    assert values["switch"] is True
+    assert values["Timer1ON"] is True
+    assert values["IntervalT1"] == 2
+    flags, data = fake.writes[0]
+    assert flags == (1 << 13).to_bytes(3, "big")
+    assert data[6:102] == bytes.fromhex(table)
+
+
+async def test_evo3_manual_run_is_written_locally(evo3_schema, monkeypatch):
+    fake = _fake(evo3_schema, monkeypatch)
+    fake.set(switch=1, Timer2ON=1)
+    client = _client(fake, evo3_schema, product_key=REEFDOSER_EVO3_PRODUCT_KEY)
+    values = await client.async_write({"channe2": 1})
+    assert values["channe2"] is True
+    assert values["Timer2ON"] is True
+    values = await client.async_write({"channe2": 0})
+    assert values["channe2"] is False
+    assert not client.can_write({"CALSW": 1})
+    assert not client.can_write({"channe4": 1})
+
+
+def test_schema_lists_what_the_pump_accepts(schema, doser_schema, evo3_schema):
+    """What is sent to a pump that has no cloud to take the rest."""
+    assert len(schema.writable) == 62
+    assert {"Flow", "AutoPulseTide", "AutoTime47"} <= schema.writable
+    assert "Fault_UART" not in schema.writable
+    assert {"CALSW", "Timer5ON", "YMDData", "CH5SWTime"} <= doser_schema.writable
+    assert not {"time1", "OpenCircuit"} & doser_schema.writable
+    assert len(evo3_schema.writable) == 18
+
+
+async def test_evo5_dose_table_is_written_locally(doser_schema, monkeypatch):
+    fake = _fake(doser_schema, monkeypatch)
+    fake.set(switch=1, Timer5ON=1)
+    client = _client(fake, doser_schema, product_key=REEFDOSER_EVO5_PRODUCT_KEY)
+    table = (bytes.fromhex("14000005") + bytes(92)).hex()
+    values = await client.async_write({"CH5SWTime": table})
+    assert values["CH5SWTime"] == table
+    assert values["Timer5ON"] is True
+    flags, data = fake.writes[0]
+    # Datapoint 23, 96 bytes from byte 392.
+    assert flags == (1 << 23).to_bytes(4, "big")
+    assert data[392:488] == bytes.fromhex(table)
+    assert not client.can_write({"CALSW": 1})
+
+
+# ── What a pump is, from its address alone ────────────────────────────────────
+
+# Answer of a real DC Runner 2.3: versions, padding, a space, the product key.
+MODULE_INFO = (
+    b"0ESP32C304D30Q33030000010303000000000002"
+    + bytes(11)
+    + b" "
+    + DC_RUNNER_SERIES_PRODUCT_KEY.encode()
+)
+
+
+async def test_identify_asks_the_discovery_first(pump, monkeypatch):
+    _fake_udp(monkeypatch, [_discovery_reply()])
+    info = await async_identify("10.0.0.5", timeout=1.0)
+    assert info is not None
+    assert (info["did"], info["product_key"]) == (DID, SMARTDRIFT_PRODUCT_KEY)
+    assert info["mac"] == "aa:bb:cc:dd:ee:ff"
+    # No need to open a session.
+    assert pump.connections == 0
+
+
+async def test_identify_falls_back_to_the_module_information(pump, monkeypatch):
+    _fake_udp(monkeypatch, [])
+    pump.module = MODULE_INFO
+    assert await async_identify("10.0.0.5", timeout=0.3) == {
+        "ip": "10.0.0.5",
+        "did": "",
+        "mac": "",
+        "firmware": "",
+        "product_key": DC_RUNNER_SERIES_PRODUCT_KEY,
+    }
+    assert pump.connections == 1
+
+
+@pytest.mark.parametrize(
+    "module",
+    [
+        b"demo 87C15434FA4B4F18A83E79E8890F2843",  # upper case
+        REEFDOSER_EVO3_PRODUCT_KEY.encode() + b"\x00\x00 ",  # padded
+    ],
+)
+async def test_identify_reads_the_product_key_however_it_is_written(
+    pump, monkeypatch, module
+):
+    _fake_udp(monkeypatch, [])
+    pump.module = module
+    info = await async_identify("10.0.0.5", timeout=0.3)
+    assert info is not None
+    assert info["product_key"] == REEFDOSER_EVO3_PRODUCT_KEY
+
+
+async def test_identify_gives_up_without_a_product_key(pump, monkeypatch):
+    _fake_udp(monkeypatch, [])
+    pump.module = b"0ESP32C304D30Q33 not a product key"
+    assert await async_identify("10.0.0.5", timeout=0.3) is None
+
+
+async def test_identify_gives_up_when_the_module_stays_silent(pump, monkeypatch):
+    _fake_udp(monkeypatch, [])
+    assert await async_identify("10.0.0.5", timeout=0.3) is None
+    assert pump.connections == 1
+
+
+async def test_identify_gives_up_on_an_address_nobody_answers_at(pump, monkeypatch):
+    _fake_udp(monkeypatch, [])
+    pump.refuse_connections = True
+    assert await async_identify("10.0.0.5", timeout=0.3) is None

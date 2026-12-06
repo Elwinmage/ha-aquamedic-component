@@ -121,7 +121,7 @@ Your device is not supported? Please contact me.
 | Aqua Medic DC Runner series — skimmer pump | <img alt="skimmer" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/skimmer.png" width="200" /> | `DC_Runner` | `00276aa006684c05805c297f60058c3d` | ✅ |
 | Aqua Medic DC Runner (legacy / speculative) | | `DC_Runner` | `8879684725d14066922374e50889f893` | 🧪 |
 | Aqua Medic Reefdoser EVO 5 (5-channel dosing pump) | <img alt="Reefdoser EVO 5" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo5.png" width="200" /> | `Reef_Doser5` | `0c50e51476964bc18bf8efd9a7b5fc87` | ✅ |
-| Aqua Medic Reefdoser EVO 3 (3-channel dosing pump) | <img alt="Reefdoser EVO 3" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo3.png" width="200" /> | — | — | ✅ |
+| Aqua Medic Reefdoser EVO 3 (3-channel dosing pump) | <img alt="Reefdoser EVO 3" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo3.png" width="200" /> | `Reef_Doser3` | `87c15434fa4b4f18a83e79e8890f2843` | ✅ |
 
 > The DC Runner **return pump** and **skimmer pump** share the same firmware and Gizwits product key. They expose an identical datapoint set (verified against two independent real-device captures) and are handled by the same code path — the two rows above are the same device with different pump heads. In Home Assistant they both appear as model *DC Runner*; use the device alias to distinguish which pump is which.
 >
@@ -306,7 +306,7 @@ data:
 | **Channel 1–5 dosing** | Manual run of a channel |
 | **Channel 1–5 schedule** | Turns the dose program of a channel on or off (configuration) |
 | **Calibration** / **Calibration channel** / **Calibration amount** | Calibration mode, channel being calibrated (1–5) and amount (10–100) (configuration) |
-| **Channel 1–5 interval** | `IntervalT<n>` (0–30). The unit is not documented, so none is shown (configuration) |
+| **Channel 1–5 interval** | Days skipped between two dosing days (0–30): `0` doses every day, `1` every other day (configuration) |
 | **Channel 1–5 dosing program** | Sensor: volume dosed per day, in ml. The program is in the `schedule` attribute |
 | **Calibration time** | Calibration time reported by the pump, in seconds (diagnostic) |
 | **Open circuit** / **UART communication fault** | Alerts (diagnostic) |
@@ -339,7 +339,7 @@ data:
 - Two doses cannot share the same minute, and the amount is a whole number of ml (1–65535).
 - Nothing is sent when the pump already holds the requested table.
 
-> The integration talks to the Gizwits cloud only. The pump also answers on the local network (UDP 12414 discovery, TCP 12416), but local access is not implemented yet. The cloud may report the pump as offline while it is reachable locally; the entities then stay unavailable.
+> The pump also answers on the local network (see **Local network access** below): the EVO 3 and the EVO 5 are read and controlled locally (power, manual run, interval and dose program of each channel). These controls were checked on a real EVO 3 only.
 
 ---
 
@@ -387,6 +387,8 @@ Tasks are also picked up by the maintenance view of [ha-reef-card](https://githu
 
 Go to **Settings → Devices & Services → Add Integration → Aqua Medic**.
 
+Then choose **With my Aqua Medic account** (the fields below) or **Local network only, without an account** (see **Local network only** further down).
+
 | Field | Description |
 |---|---|
 | **E-mail** | Your Aqua Medic app account e-mail |
@@ -400,16 +402,32 @@ After setup, options (refresh interval) can be changed via **Settings → Device
 
 ### Local network access (optional)
 
-The pumps also answer on your local network. Once you give their address, readings and the main controls go straight to the pump instead of through the cloud: faster, and they keep working when the cloud is slow or down. Your Aqua Medic account is still needed: it lists your pumps and serves as a fallback.
+The pumps also answer on your local network. Once you give their address, readings and the main controls go straight to the pump instead of through the cloud: faster, and they keep working when the cloud is slow or down. Your Aqua Medic account is still needed: it lists your pumps and serves as a fallback. To do without an account altogether, see **Local network only** below.
 
 1. Give each pump a fixed address (a DHCP reservation in your router).
 2. Go to **Settings → Devices & Services → Aqua Medic → Configure** and fill **Pump addresses on the local network** with the IP address of each pump, separated by commas.
 
-- Controls sent locally on the EcoDrift / SmartDrift: power, pulse and tide, feeding, timer on/off, wave mode, linkage, flow, frequency and feeding duration. Everything else (time slots, dosing) still goes through the cloud.
-- Other pumps are read locally too, but their controls stay on the cloud.
+- Controls sent locally on the EcoDrift / SmartDrift: power, pulse and tide, feeding, timer on/off, wave mode, linkage, flow, frequency and feeding duration.
+- Controls sent locally on the DC Runner (return and skimmer pumps): power and speed.
+- Controls sent locally on the Reefdoser EVO 3 and EVO 5: power, then the manual run, the interval and the dose program of each channel.
+- Everything else still goes through the cloud: time slots, the other DC Runner controls, calibration and schedule switches of the Reefdoser. These values are read locally all the same.
 - A pump that does not answer locally is read through the cloud again, and the integration goes back to the local network as soon as it answers.
 - A pump read locally is shown online even when the cloud reports it offline.
-- Tested on a SmartDrift 11.1.
+- Tested on a SmartDrift 11.1. The DC Runner 2.3 and Reefdoser EVO 3 controls are the ones the [Aqua-Medic-Local](https://github.com/helmarw/Aqua-Medic-Local) project checked on real pumps. The EVO 5 gets the controls of the EVO 3, not checked on a real EVO 5: a write the pump does not confirm is sent again through the cloud.
+
+### Local network only (no account)
+
+A pump can also be set up without any Aqua Medic account — one that cannot be added to the app, for instance. Home Assistant then talks to it on your network only: nothing goes through the cloud.
+
+1. Give each pump a fixed address (a DHCP reservation in your router).
+2. Add the integration, choose **Local network only, without an account** and enter the address of each pump, separated by commas.
+
+- Pumps that can be set up this way: EcoDrift / SmartDrift, DC Runner (return and skimmer pumps), Reefdoser EVO 3 and EVO 5. Their datapoint layouts ship with the integration.
+- Every control is sent to the pump, including those the list above leaves to the cloud (time slots, calibration…), which were not checked on real pumps. A control the pump does not confirm is reported as an error.
+- A pump tells what it is through the Gizwits discovery (UDP 12414) or, failing that, through its module information (TCP 12416). It is named after its model and the end of its MAC address (its address when the discovery is not answered): rename it in Home Assistant.
+- A pump that does not answer is shown unavailable and comes back by itself.
+- To add, remove or move a pump, use **⋮ → Reconfigure** on the entry; **Configure** holds the refresh interval.
+- Do not set up this way a pump that already comes with your account: give its address in the options of the account entry instead (see above). An account entry and a local one can sit side by side for different pumps.
 
 ---
 
@@ -417,7 +435,7 @@ The pumps also answer on your local network. Once you give their address, readin
 
 ### Local simulator
 
-A Gizwits cloud simulator (`scripts/gizwits_simulator.py`) lets you test the integration without real hardware or cloud access. It is configured via `scripts/gizwits_sim_config.json`:
+A Gizwits simulator (`scripts/gizwits_simulator.py`) lets you test the integration without real hardware or cloud access: it plays the cloud API and, on request, the pumps on the local network. It is configured via `scripts/gizwits_sim_config.json`:
 
 | Key | Description |
 |---|---|
@@ -425,9 +443,12 @@ A Gizwits cloud simulator (`scripts/gizwits_simulator.py`) lets you test the int
 | `virtual_ip` | IP the simulator binds to (`127.0.0.1` skips virtual-IP setup) |
 | `interface` | Network interface for the virtual IP (optional; if omitted, the default-route interface is auto-detected, falling back to `eth0`; can be overridden with `-i/--interface`) |
 | `port` | Listening port (default `8080`) |
-| `devices` | List of `{ "type": ..., "count": N }`; available types: `smartdrift`, `dc_runner` (legacy speculative variant), `dc_runner_return` (DC Runner series return pump), `dc_skimmer` (DC Runner series skimmer pump — same firmware as `dc_runner_return`), `reefdoser` (Reefdoser EVO 5 dosing pump, schema from a real capture), `reefdoser3` (Reefdoser EVO 3, **assumed** 3-channel variant with a made-up product key, to exercise the channel-count detection) |
+| `devices` | List of `{ "type": ..., "count": N }`; available types: `smartdrift`, `dc_runner` (legacy speculative variant), `dc_runner_return` (DC Runner series return pump), `dc_skimmer` (DC Runner series skimmer pump — same firmware as `dc_runner_return`), `reefdoser` (Reefdoser EVO 5 dosing pump), `reefdoser3` (Reefdoser EVO 3, real product key and datapoints), `reefdoser1` (Reefdoser EVO 1, **assumed** 1-channel variant with a made-up product key, to exercise the channel-count detection). Except for `dc_runner`, the datapoint documents served are those of the real pumps (`scripts/devices_datapoints/`) |
+| `lan_ips` | Optional, in a `devices` entry: one address per device of the entry, in order. The device then also answers on the local network like a real pump (UDP 12414, TCP 12416). Each address is added to the interface and removed on exit, so pick free ones (addresses in `127.0.0.0/8` need no setup). With `"lan_udp": false` next to it, the devices of the entry ignore the discovery and only tell what they are through their module information |
 
 Run it with `sudo python3 scripts/gizwits_simulator.py` (root is required to add the virtual IP).
+
+To test the local mode, give the `lan_ips` addresses in **Pump addresses on the local network** (options of the integration) or, without any account, add the integration with **Local network only, without an account** (the simulator flag file is not needed for that). Both sides share one state: a change made through the cloud is seen locally, and the other way round. The legacy `dc_runner` has no local side.
 
 To make the **Simulator** region appear in the config flow, create the local flag file (git-ignored, never commit it):
 

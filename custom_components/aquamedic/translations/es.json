@@ -2,8 +2,28 @@
   "config": {
     "step": {
       "user": {
+        "title": "Aqua Medic",
+        "description": "¿Cómo quiere acceder a sus bombas?",
+        "menu_options": {
+          "cloud": "Con mi cuenta de Aqua Medic",
+          "local": "Solo red local, sin cuenta"
+        }
+      },
+      "cloud": {
         "title": "Aquamedic",
         "data": {}
+      },
+      "local": {
+        "title": "Aqua Medic — Red local",
+        "description": "Indique la dirección de cada bomba en su red. No hace falta ninguna cuenta: las bombas se leen y se controlan directamente, nada pasa por la nube. Dé antes a cada bomba una dirección fija (una reserva DHCP en su router). No añada una bomba ya configurada mediante su cuenta.",
+        "data": {
+          "local_hosts": "Direcciones de las bombas",
+          "scan_interval": "Intervalo de actualización (segundos)"
+        },
+        "data_description": {
+          "local_hosts": "Dirección IP de cada bomba, separadas por comas.",
+          "scan_interval": "Con qué frecuencia se consulta el estado de los dispositivos (5–300 s)."
+        }
       },
       "reauth_confirm": {
         "title": "Aqua Medic — Reautenticación",
@@ -31,6 +51,13 @@
       "reauth_successful": "Reautenticación exitosa. La integración ha sido recargada.",
       "reconfigure_successful": "Configuración actualizada. La integración ha sido recargada.",
       "entry_not_found": "Entrada de integración no encontrada."
+    },
+    "error": {
+      "invalid_host": "Dirección no válida. Use direcciones IP o nombres de host separados por comas.",
+      "no_host": "Indique al menos una dirección.",
+      "cannot_identify": "Ninguna bomba respondió en {hosts}. Compruebe la dirección y que la bomba esté encendida y en la misma red.",
+      "unsupported_pump": "La bomba en {hosts} es un modelo que esta integración aún no sabe leer en local. Por favor, abra una incidencia.",
+      "already_configured_device": "La bomba en {hosts} ya está configurada en Home Assistant."
     }
   },
   "options": {

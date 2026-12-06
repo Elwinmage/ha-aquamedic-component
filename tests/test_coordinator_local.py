@@ -15,9 +15,16 @@ from custom_components.aquamedic.client import (
     AquaMedicAuthError,
     AquaMedicConnectionError,
 )
-from custom_components.aquamedic.const import SMARTDRIFT_PRODUCT_KEY
+from custom_components.aquamedic.const import (
+    DC_RUNNER_SERIES_PRODUCT_KEY,
+    REEFDOSER_EVO3_PRODUCT_KEY,
+    REEFDOSER_EVO5_PRODUCT_KEY,
+    SMARTDRIFT_PRODUCT_KEY,
+)
 from custom_components.aquamedic.coordinator import AquaMedicCoordinator
+from custom_components.aquamedic.datapoints import load_documents
 from custom_components.aquamedic.local import LocalError, LocalPump
+from custom_components.aquamedic.local_client import LocalOnlyClient
 from tests.conftest import MOCK_DEVICE_ONLINE, MOCK_DID
 
 CAPTURE = next(
@@ -32,11 +39,14 @@ LOCAL_VALUES = {"Flow": 33, "Frequency": 44, "TimerON": False}
 class FakeLocalPump:
     """Stands for LocalPump: the protocol itself is tested in test_local.py."""
 
-    can_write = staticmethod(LocalPump.can_write)
+    can_write = LocalPump.can_write
 
-    def __init__(self, host: str, schema: Any) -> None:
+    def __init__(
+        self, host: str, schema: Any, *, writable: frozenset[str] = frozenset()
+    ) -> None:
         self.host = host
         self.schema = schema
+        self.writable = writable
         self.async_read = AsyncMock(return_value=dict(LOCAL_VALUES))
         self.async_write = AsyncMock(return_value=dict(LOCAL_VALUES))
 
@@ -256,19 +266,80 @@ async def test_a_device_without_a_local_pump_is_written_through_the_cloud(hass, 
     client.control_device.assert_awaited_once_with(MOCK_DID, {"FeedTime": 12})
 
 
-async def test_only_the_smartdrift_is_controlled_locally(hass, client, discovery):
+async def _bound_as(hass, client, product_key: str) -> AquaMedicCoordinator:
+    """A coordinator whose only pump, of *product_key*, is reachable locally."""
     client.get_devices = AsyncMock(
-        return_value=[{**MOCK_DEVICE_ONLINE, "product_key": "other-product"}]
+        return_value=[{**MOCK_DEVICE_ONLINE, "product_key": product_key}]
     )
     coord = _coordinator(hass, client)
     coord.data = await coord._async_update_data()
     coord.async_request_refresh = AsyncMock()
+    return coord
+
+
+async def test_a_product_without_confirmed_controls_is_only_read_locally(
+    hass, client, discovery
+):
+    coord = await _bound_as(hass, client, "other-product")
     # It is read locally...
     assert coord.data[MOCK_DID].local is True
     # ...but its controls still go through the cloud.
-    await coord.async_control(MOCK_DID, {"Flow": 40})
-    coord._local[MOCK_DID].async_write.assert_not_awaited()
-    client.control_device.assert_awaited_once_with(MOCK_DID, {"Flow": 40})
+    for attrs in ({"Flow": 40}, {"switch": 1}, {"CH1SWTime": "00"}):
+        client.control_device.reset_mock()
+        await coord.async_control(MOCK_DID, attrs)
+        coord._local[MOCK_DID].async_write.assert_not_awaited()
+        client.control_device.assert_awaited_once_with(MOCK_DID, attrs)
+
+
+@pytest.mark.parametrize(
+    ("product_key", "local", "cloud"),
+    [
+        (
+            DC_RUNNER_SERIES_PRODUCT_KEY,
+            [{"SwitchON": 0}, {"Motor_Speed": 55}],
+            # Not checked on a real DC Runner: feeding, timer, time slots.
+            [{"FeedSwitch": 1}, {"Motor_Speed": 55, "FeedTime": 5}, {"Flow": 40}],
+        ),
+        (
+            REEFDOSER_EVO3_PRODUCT_KEY,
+            [
+                {"switch": 1},
+                {"channe3": 1},
+                {"IntervalT2": 1},
+                {"CH1SWTime": "08000005"},
+            ],
+            # Calibration and the schedule switch stay on the cloud, and the
+            # pump has no fourth channel.
+            [{"CALSW": 1}, {"Calib1": 50}, {"Timer1ON": 1}, {"channe4": 1}],
+        ),
+        (
+            REEFDOSER_EVO5_PRODUCT_KEY,
+            [
+                {"switch": 0},
+                {"channe5": 1},
+                {"IntervalT4": 2},
+                {"CH5SWTime": "14000005"},
+            ],
+            [{"CALSW": 1}, {"CALSet": 4}, {"Timer5ON": 1}],
+        ),
+    ],
+)
+async def test_each_product_has_its_own_local_controls(
+    hass, client, discovery, product_key, local, cloud
+):
+    coord = await _bound_as(hass, client, product_key)
+    pump = coord._local[MOCK_DID]
+    for attrs in local:
+        pump.async_write.reset_mock()
+        await coord.async_control(MOCK_DID, attrs)
+        pump.async_write.assert_awaited_once_with(attrs)
+    client.control_device.assert_not_awaited()
+    pump.async_write.reset_mock()
+    for attrs in cloud:
+        client.control_device.reset_mock()
+        await coord.async_control(MOCK_DID, attrs)
+        client.control_device.assert_awaited_once_with(MOCK_DID, attrs)
+    pump.async_write.assert_not_awaited()
 
 
 async def test_two_pumps_of_one_product_share_the_datapoint_layout(
@@ -282,3 +353,111 @@ async def test_two_pumps_of_one_product_share_the_datapoint_layout(
     assert data[MOCK_DID].local is True
     assert data["second-pump"].local is True
     client.get_datapoints.assert_awaited_once()
+
+
+# ── Pumps set up by their address, without an account ─────────────────────────
+
+LOCAL_DID = "runner-did"
+LOCAL_DEVICE = {
+    "host": HOST,
+    "did": LOCAL_DID,
+    "product_key": DC_RUNNER_SERIES_PRODUCT_KEY,
+    "name": "DC Runner 032A44",
+    "mac": "aa:bb:cc:03:2a:44",
+}
+
+
+@pytest.fixture(scope="module")
+def documents() -> dict[str, dict[str, Any]]:
+    return load_documents()
+
+
+async def _local_only(hass, documents, *devices) -> AquaMedicCoordinator:
+    """A coordinator with no cloud behind it, once refreshed."""
+    client = LocalOnlyClient(list(devices or (LOCAL_DEVICE,)), documents)
+    coord = AquaMedicCoordinator(hass, client, local_only=True)
+    coord.data = await coord._async_update_data()
+    coord.async_request_refresh = AsyncMock()
+    return coord
+
+
+async def test_a_pump_set_up_by_its_address_needs_no_account(
+    hass, documents, discovery
+):
+    coord = await _local_only(hass, documents)
+    # Its address came with it: nothing was looked for on the network.
+    discovery.assert_not_awaited()
+    device = coord.data[LOCAL_DID]
+    assert device.name == "DC Runner 032A44"
+    assert device.product_key == DC_RUNNER_SERIES_PRODUCT_KEY
+    assert device.local is True
+    assert device.is_online is True
+    assert device.attrs == LOCAL_VALUES
+    pump = coord._local[LOCAL_DID]
+    assert pump.host == HOST
+    # The pump is reached once, not at every poll.
+    await coord._async_update_data()
+    assert coord._local[LOCAL_DID] is pump
+    discovery.assert_not_awaited()
+
+
+async def test_every_control_goes_to_a_pump_without_an_account(hass, documents):
+    coord = await _local_only(hass, documents)
+    pump = coord._local[LOCAL_DID]
+    # Not only the controls checked on a real pump: nothing else can take them.
+    assert {"SwitchON", "FeedSwitch", "TimerON", "AutoTime47"} <= pump.writable
+    for attrs in ({"FeedSwitch": 1}, {"AutoTime00": "0c" * 6}, {"Motor_Speed": 55}):
+        pump.async_write.reset_mock()
+        await coord.async_control(LOCAL_DID, attrs)
+        pump.async_write.assert_awaited_once_with(attrs)
+
+
+async def test_a_failed_write_is_final_without_an_account(hass, documents, caplog):
+    coord = await _local_only(hass, documents)
+    coord._local[LOCAL_DID].async_write.side_effect = LocalError("not applied")
+    with (
+        caplog.at_level(logging.WARNING),
+        pytest.raises(AquaMedicConnectionError, match="Local write to runner-did"),
+    ):
+        await coord.async_control(LOCAL_DID, {"TimerON": 1, "Motor_Speed": 12})
+    assert "through the cloud" not in caplog.text
+    # What was shown at once is put back as it was.
+    assert coord.data[LOCAL_DID].attrs == LOCAL_VALUES
+
+
+async def test_a_control_the_pump_does_not_have_is_refused(hass, documents):
+    coord = await _local_only(hass, documents)
+    with pytest.raises(AquaMedicConnectionError, match="Nope cannot be sent"):
+        await coord.async_control(LOCAL_DID, {"Nope": 1})
+    coord._local[LOCAL_DID].async_write.assert_not_awaited()
+    # Read-only datapoints are no controls either.
+    with pytest.raises(AquaMedicConnectionError, match="cannot be sent"):
+        await coord.async_control(LOCAL_DID, {"Fault_UART": 0})
+
+
+async def test_a_pump_that_does_not_answer_is_offline(hass, documents, caplog):
+    coord = await _local_only(hass, documents)
+    coord._local[LOCAL_DID].async_read.side_effect = LocalError("timeout")
+    with caplog.at_level(logging.WARNING):
+        data = await coord._async_update_data()
+        await coord._async_update_data()
+    device = data[LOCAL_DID]
+    assert device.is_online is False
+    assert device.local is False
+    assert device.attrs == {}
+    assert caplog.text.count("the pump is unavailable") == 1
+    assert "using the cloud" not in caplog.text
+    # It comes back as soon as it answers.
+    coord._local[LOCAL_DID].async_read.side_effect = None
+    data = await coord._async_update_data()
+    assert data[LOCAL_DID].is_online is True
+
+
+async def test_a_pump_of_an_unknown_product_is_left_offline(hass, documents, caplog):
+    stranger = {**LOCAL_DEVICE, "did": "stranger", "product_key": "f" * 32}
+    with caplog.at_level(logging.WARNING):
+        coord = await _local_only(hass, documents, LOCAL_DEVICE, stranger)
+    assert "No datapoint layout" in caplog.text
+    assert set(coord._local) == {LOCAL_DID}
+    assert coord.data["stranger"].is_online is False
+    assert coord.data[LOCAL_DID].is_online is True

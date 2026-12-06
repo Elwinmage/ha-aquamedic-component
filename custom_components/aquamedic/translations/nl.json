@@ -2,8 +2,28 @@
   "config": {
     "step": {
       "user": {
+        "title": "Aqua Medic",
+        "description": "Hoe wilt u uw pompen bereiken?",
+        "menu_options": {
+          "cloud": "Met mijn Aqua Medic-account",
+          "local": "Alleen lokaal netwerk, zonder account"
+        }
+      },
+      "cloud": {
         "title": "Aquamedic",
         "data": {}
+      },
+      "local": {
+        "title": "Aqua Medic — Lokaal netwerk",
+        "description": "Vul het adres van elke pomp op uw netwerk in. Er is geen account nodig: de pompen worden rechtstreeks uitgelezen en bediend, niets gaat via de cloud. Geef elke pomp eerst een vast adres (een DHCP-reservering in uw router). Voeg geen pomp toe die al via uw account is ingesteld.",
+        "data": {
+          "local_hosts": "Adressen van de pompen",
+          "scan_interval": "Verversingsinterval (seconden)"
+        },
+        "data_description": {
+          "local_hosts": "IP-adres van elke pomp, gescheiden door komma's.",
+          "scan_interval": "Hoe vaak de status van de apparaten wordt opgevraagd (5–300 s)."
+        }
       },
       "reauth_confirm": {
         "title": "Aqua Medic opnieuw verifiëren",
@@ -31,6 +51,13 @@
       "reauth_successful": "Herverificatie geslaagd. De integratie is herladen.",
       "reconfigure_successful": "Configuratie bijgewerkt. De integratie is herladen.",
       "entry_not_found": "Integratie-invoer niet gevonden."
+    },
+    "error": {
+      "invalid_host": "Ongeldig adres. Gebruik IP-adressen of hostnamen gescheiden door komma's.",
+      "no_host": "Vul minstens één adres in.",
+      "cannot_identify": "Geen pomp antwoordde op {hosts}. Controleer het adres en of de pomp aanstaat en op hetzelfde netwerk zit.",
+      "unsupported_pump": "De pomp op {hosts} is een model dat deze integratie nog niet lokaal kan uitlezen. Open een issue.",
+      "already_configured_device": "De pomp op {hosts} is al ingesteld in Home Assistant."
     }
   },
   "options": {

@@ -169,9 +169,10 @@ DC_SKIMMER_NUMBER_DESCRIPTIONS: tuple[AquaMedicNumberDescription, ...] = (
 )
 
 
-# Reefdoser EVO 5. IntervalT<n> is shown by the app as a plain number (0-30,
-# 0 or 3 on the unit it was captured from): its unit is not documented, so
-# none is declared. Calib1 is the calibration amount (10-100).
+# Reefdoser. IntervalT<n> (0-30) is the number of days skipped between two
+# dosing days: 0 doses every day, 1 every other day (Aqua Medic's "interval
+# day", confirmed on an EVO 3 by the Aqua-Medic-Local project). Calib1 is the
+# calibration amount (10-100).
 def reefdoser_number_descriptions(
     channels: int,
 ) -> tuple[AquaMedicNumberDescription, ...]:
@@ -186,6 +187,7 @@ def reefdoser_number_descriptions(
                 native_min_value=0,
                 native_max_value=30,
                 native_step=1,
+                native_unit_of_measurement=UnitOfTime.DAYS,
                 icon="mdi:timer-cog-outline",
                 mode=NumberMode.BOX,
                 entity_category=EntityCategory.CONFIG,

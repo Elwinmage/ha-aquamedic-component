@@ -2,6 +2,14 @@
   "config": {
     "step": {
       "user": {
+        "title": "Aqua Medic",
+        "description": "Wie möchten Sie Ihre Pumpen erreichen?",
+        "menu_options": {
+          "cloud": "Mit meinem Aqua-Medic-Konto",
+          "local": "Nur lokales Netzwerk, ohne Konto"
+        }
+      },
+      "cloud": {
         "title": "Aqua Medic — Anmelden",
         "description": "Gib deine Aqua-Medic-App-Zugangsdaten (Gizwits-Konto) ein.",
         "data": {
@@ -12,6 +20,18 @@
         },
         "data_description": {
           "region": "Wähle den Server für deine Region. « Simulator » für lokale Tests.",
+          "scan_interval": "Wie oft der Gerätestatus abgefragt wird (5–300 s)."
+        }
+      },
+      "local": {
+        "title": "Aqua Medic — Lokales Netzwerk",
+        "description": "Geben Sie die Adresse jeder Pumpe in Ihrem Netzwerk ein. Ein Konto ist nicht nötig: Die Pumpen werden direkt gelesen und gesteuert, nichts läuft über die Cloud. Geben Sie jeder Pumpe zuvor eine feste Adresse (eine DHCP-Reservierung im Router). Fügen Sie keine Pumpe hinzu, die bereits über Ihr Konto eingerichtet ist.",
+        "data": {
+          "local_hosts": "Pumpenadressen",
+          "scan_interval": "Aktualisierungsintervall (Sekunden)"
+        },
+        "data_description": {
+          "local_hosts": "IP-Adresse jeder Pumpe, durch Kommas getrennt.",
           "scan_interval": "Wie oft der Gerätestatus abgefragt wird (5–300 s)."
         }
       },
@@ -49,7 +69,12 @@
     "error": {
       "invalid_auth": "Ungültige Zugangsdaten. E-Mail und Passwort prüfen.",
       "cannot_connect": "Gizwits-Server nicht erreichbar. Netzwerk prüfen.",
-      "unknown": "Ein unerwarteter Fehler ist aufgetreten."
+      "unknown": "Ein unerwarteter Fehler ist aufgetreten.",
+      "invalid_host": "Ungültige Adresse. Verwenden Sie IP-Adressen oder Hostnamen, durch Kommas getrennt.",
+      "no_host": "Geben Sie mindestens eine Adresse ein.",
+      "cannot_identify": "Unter {hosts} hat keine Pumpe geantwortet. Prüfen Sie die Adresse und ob die Pumpe eingeschaltet und im selben Netzwerk ist.",
+      "unsupported_pump": "Die Pumpe unter {hosts} ist ein Modell, das diese Integration lokal noch nicht lesen kann. Bitte eröffnen Sie ein Issue.",
+      "already_configured_device": "Die Pumpe unter {hosts} ist in Home Assistant bereits eingerichtet."
     },
     "abort": {
       "already_configured": "Dieses Konto ist bereits eingerichtet.",

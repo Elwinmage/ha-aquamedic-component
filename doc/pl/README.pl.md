@@ -120,7 +120,7 @@ Twoje urządzenie nie jest obsługiwane? Skontaktuj się ze mną.
 | Aqua Medic DC Runner x.1 / x.2 / x.3 (pompa powrotna) | <img width="368" height="441" alt="image" src="https://github.com/user-attachments/assets/99d5e986-a100-41b9-94dd-30b38d9b3661" /> | `DC_Runner` | `8879684725d14066922374e50889f893` | 🧪 |
 | Aqua Medic DC Runner (pompa odpieniacza) | <img alt="odpieniacza" src="doc/img/skimmer.png" width="200" /> | `DC_Runner` | `00276aa006684c05805c297f60058c3d` | ✅ |
 | Aqua Medic Reefdoser EVO 5 (5-kanałowa pompa dozująca) | <img alt="Reefdoser EVO 5" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo5.png" width="200" /> | `Reef_Doser5` | `0c50e51476964bc18bf8efd9a7b5fc87` | ✅ |
-| Aqua Medic Reefdoser EVO 3 (3-kanałowa pompa dozująca) | <img alt="Reefdoser EVO 3" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo3.png" width="200" /> | — | — | ✅ |
+| Aqua Medic Reefdoser EVO 3 (3-kanałowa pompa dozująca) | <img alt="Reefdoser EVO 3" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo3.png" width="200" /> | `Reef_Doser3` | `87c15434fa4b4f18a83e79e8890f2843` | ✅ |
 
 Wszystkie te urządzenia korzystają z platformy IoT Gizwits (ten sam backend co oficjalna aplikacja Aqua Medic). Obsługa dodatkowych urządzeń może zostać dodana w przyszłych wersjach.
 
@@ -315,7 +315,7 @@ data:
 | **Dozowanie kanał 1–5** | Ręczne uruchomienie kanału |
 | **Harmonogram kanał 1–5** | Włącza lub wyłącza program dozowania kanału (konfiguracja) |
 | **Kalibracja** / **Kanał kalibracji** / **Ilość kalibracji** | Tryb kalibracji, kalibrowany kanał (1–5) i ilość (10–100) (konfiguracja) |
-| **Interwał kanał 1–5** | `IntervalT<n>` (0–30). Jednostka nie jest udokumentowana, więc nie jest wyświetlana (konfiguracja) |
+| **Interwał kanał 1–5** | Dni pomijane między dwoma dniami dozowania (0–30): `0` dozuje codziennie, `1` co drugi dzień (konfiguracja) |
 | **Program dozowania kanał 1–5** | Czujnik: objętość dozowana dziennie, w ml. Program znajduje się w atrybucie `schedule` |
 | **Czas kalibracji** | Czas kalibracji zgłaszany przez pompę, w sekundach (diagnostyka) |
 | **Obwód otwarty** / **Błąd komunikacji UART** | Alarmy (diagnostyka) |
@@ -348,7 +348,7 @@ data:
 - Dwie dawki nie mogą przypadać na tę samą minutę, a ilość to liczba całkowita ml (1–65535).
 - Nic nie jest wysyłane, jeśli pompa ma już żądaną tabelę.
 
-> Integracja komunikuje się wyłącznie z chmurą Gizwits. Pompa odpowiada też w sieci lokalnej (wykrywanie UDP 12414, TCP 12416), ale dostęp lokalny nie jest jeszcze zaimplementowany. Chmura może zgłaszać pompę jako offline, mimo że jest osiągalna lokalnie; encje pozostają wtedy niedostępne.
+> Pompa odpowiada też w sieci lokalnej (zob. **Dostęp przez sieć lokalną** poniżej): EVO 3 i EVO 5 są odczytywane i sterowane lokalnie (zasilanie, ręczne uruchomienie, interwał i program dozowania każdego kanału). Polecenia te sprawdzono tylko na prawdziwej EVO 3.
 
 ---
 
@@ -396,6 +396,8 @@ Zadania pojawiają się również w widoku konserwacji [ha-reef-card](https://gi
 
 Przejdź do **Ustawienia → Urządzenia i usługi → Dodaj integrację → Aqua Medic**.
 
+Następnie wybierz **Przez moje konto Aqua Medic** (pola poniżej) albo **Tylko sieć lokalna, bez konta** (zob. **Tylko sieć lokalna** niżej).
+
 | Pole | Opis |
 |---|---|
 | **E-mail** | Adres e-mail konta Aqua Medic |
@@ -409,16 +411,32 @@ Po konfiguracji interwał można zmienić w **Ustawienia → Urządzenia i usłu
 
 ### Dostęp przez sieć lokalną (opcjonalnie)
 
-Pompy odpowiadają także w Twojej sieci lokalnej. Po podaniu ich adresu odczyty i najważniejsze polecenia trafiają bezpośrednio do pompy, a nie przez chmurę: szybciej, i działa nadal, gdy chmura jest wolna lub niedostępna. Konto Aqua Medic nadal jest potrzebne: wyświetla listę pomp i służy jako zapas.
+Pompy odpowiadają także w Twojej sieci lokalnej. Po podaniu ich adresu odczyty i najważniejsze polecenia trafiają bezpośrednio do pompy, a nie przez chmurę: szybciej, i działa nadal, gdy chmura jest wolna lub niedostępna. Konto Aqua Medic nadal jest potrzebne: wyświetla listę pomp i służy jako zapas. Aby całkowicie obejść się bez konta, zob. **Tylko sieć lokalna** poniżej.
 
 1. Nadaj każdej pompie stały adres (rezerwacja DHCP w routerze).
 2. Przejdź do **Ustawienia → Urządzenia i usługi → Aqua Medic → Konfiguruj** i w polu **Adresy pomp w sieci lokalnej** wpisz adres IP każdej pompy, oddzielone przecinkami.
 
-- Polecenia wysyłane lokalnie w EcoDrift / SmartDrift: zasilanie, puls i pływ, karmienie, włączenie/wyłączenie programu, tryb fali, powiązanie, przepływ, częstotliwość i czas karmienia. Cała reszta (przedziały czasowe, dozowanie) nadal idzie przez chmurę.
-- Pozostałe pompy są również odczytywane lokalnie, ale ich polecenia pozostają w chmurze.
+- Polecenia wysyłane lokalnie w EcoDrift / SmartDrift: zasilanie, puls i pływ, karmienie, włączenie/wyłączenie programu, tryb fali, powiązanie, przepływ, częstotliwość i czas karmienia.
+- Polecenia wysyłane lokalnie w DC Runner (pompa powrotna i pompa odpieniacza): zasilanie i prędkość.
+- Polecenia wysyłane lokalnie w Reefdoser EVO 3 i EVO 5: zasilanie oraz ręczne uruchomienie, interwał i program dozowania każdego kanału.
+- Cała reszta nadal idzie przez chmurę: przedziały czasowe, pozostałe polecenia DC Runner, kalibracja i przełączniki harmonogramu Reefdoser. Wartości te są mimo to odczytywane lokalnie.
 - Pompa, która nie odpowiada lokalnie, jest znów odczytywana przez chmurę, a integracja wraca do sieci lokalnej, gdy tylko odpowie.
 - Pompa odczytywana lokalnie jest pokazywana jako online, nawet gdy chmura podaje, że jest offline.
-- Przetestowano na SmartDrift 11.1.
+- Przetestowano na SmartDrift 11.1. Polecenia DC Runner 2.3 i Reefdoser EVO 3 to te, które projekt [Aqua-Medic-Local](https://github.com/helmarw/Aqua-Medic-Local) sprawdził na prawdziwych pompach. EVO 5 otrzymuje polecenia EVO 3, niesprawdzone na prawdziwej EVO 5: zapis, którego pompa nie potwierdzi, jest wysyłany ponownie przez chmurę.
+
+### Tylko sieć lokalna (bez konta)
+
+Pompę można też skonfigurować bez żadnego konta Aqua Medic — na przykład taką, której nie da się dodać do aplikacji. Home Assistant rozmawia z nią wtedy wyłącznie w Twojej sieci: nic nie przechodzi przez chmurę.
+
+1. Nadaj każdej pompie stały adres (rezerwacja DHCP w routerze).
+2. Dodaj integrację, wybierz **Tylko sieć lokalna, bez konta** i podaj adres każdej pompy, oddzielone przecinkami.
+
+- Pompy, które można tak skonfigurować: EcoDrift / SmartDrift, DC Runner (pompa powrotna i pompa odpieniacza), Reefdoser EVO 3 i EVO 5. Opis ich datapointów jest dostarczany z integracją.
+- Wszystkie polecenia trafiają do pompy, także te, które lista powyżej zostawia chmurze (przedziały czasowe, kalibracja…) i których nie sprawdzono na prawdziwych pompach. Polecenie, którego pompa nie potwierdzi, jest zgłaszane jako błąd.
+- Pompa przedstawia się przez wykrywanie Gizwits (UDP 12414) albo, gdy ono nie odpowiada, przez informacje o module (TCP 12416). Otrzymuje nazwę modelu i końcówkę adresu MAC (swój adres, gdy wykrywanie nie odpowiada): zmień jej nazwę w Home Assistant.
+- Pompa, która nie odpowiada, jest pokazywana jako niedostępna i wraca sama.
+- Aby dodać, usunąć lub przenieść pompę, użyj **⋮ → Skonfiguruj ponownie** na wpisie; w **Konfiguruj** jest interwał odświeżania.
+- Nie konfiguruj w ten sposób pompy, która przychodzi już z Twoim kontem: podaj raczej jej adres w opcjach wpisu konta (zob. wyżej). Wpis z kontem i wpis lokalny mogą istnieć obok siebie dla różnych pomp.
 
 ---
 
@@ -426,7 +444,7 @@ Pompy odpowiadają także w Twojej sieci lokalnej. Po podaniu ich adresu odczyty
 
 ### Lokalny symulator
 
-Symulator chmury Gizwits (`scripts/gizwits_simulator.py`) pozwala testować integrację bez prawdziwego sprzętu i dostępu do chmury. Konfiguruje się go w `scripts/gizwits_sim_config.json`:
+Symulator Gizwits (`scripts/gizwits_simulator.py`) pozwala testować integrację bez prawdziwego sprzętu i dostępu do chmury: odgrywa API chmury oraz, na życzenie, pompy w sieci lokalnej. Konfiguruje się go w `scripts/gizwits_sim_config.json`:
 
 | Klucz | Opis |
 |---|---|
@@ -434,9 +452,12 @@ Symulator chmury Gizwits (`scripts/gizwits_simulator.py`) pozwala testować inte
 | `virtual_ip` | IP, na którym nasłuchuje symulator (`127.0.0.1` pomija wirtualne IP) |
 | `interface` | Interfejs sieciowy dla wirtualnego IP (opcjonalny; jeśli pominięty, interfejs trasy domyślnej jest wykrywany automatycznie, z `eth0` jako rezerwą; można nadpisać przez `-i/--interface`) |
 | `port` | Port (domyślnie `8080`) |
-| `devices` | Lista `{ "type": ..., "count": N }`; typy: `smartdrift`, `dc_runner` (pompa powrotna), `dc_skimmer` |
+| `devices` | Lista `{ "type": ..., "count": N }`; typy: `smartdrift`, `dc_runner` (dawny, przypuszczalny wariant), `dc_runner_return` (pompa powrotna serii DC Runner), `dc_skimmer` (pompa odpieniacza serii DC Runner — to samo oprogramowanie co `dc_runner_return`), `reefdoser` (pompa dozująca Reefdoser EVO 5), `reefdoser3` (Reefdoser EVO 3, prawdziwy product key i prawdziwe datapointy), `reefdoser1` (Reefdoser EVO 1, **przypuszczalny** wariant 1-kanałowy z wymyślonym product key, do sprawdzania wykrywania liczby kanałów). Poza `dc_runner` serwowane dokumenty datapointów pochodzą z prawdziwych pomp (`scripts/devices_datapoints/`) |
+| `lan_ips` | Opcjonalne, we wpisie `devices`: jeden adres na urządzenie wpisu, po kolei. Urządzenie odpowiada wtedy także w sieci lokalnej jak prawdziwa pompa (UDP 12414, TCP 12416). Każdy adres jest dodawany do interfejsu i usuwany przy zamknięciu: wybierz wolne adresy (adresy z `127.0.0.0/8` nie wymagają konfiguracji). Z `"lan_udp": false` obok urządzenia wpisu ignorują wykrywanie i przedstawiają się tylko przez informacje o module |
 
 Uruchomienie: `sudo python3 scripts/gizwits_simulator.py` (root wymagany do dodania wirtualnego IP).
+
+Aby przetestować tryb lokalny, wpisz adresy z `lan_ips` w polu **Adresy pomp w sieci lokalnej** (opcje integracji) albo, bez żadnego konta, dodaj integrację przez **Tylko sieć lokalna, bez konta** (plik-flaga symulatora nie jest do tego potrzebny). Obie strony mają wspólny stan: zmiana wykonana przez chmurę jest widoczna lokalnie i odwrotnie. Dawny `dc_runner` nie ma strony lokalnej.
 
 Aby region **Symulator** pojawił się w kreatorze konfiguracji, utwórz lokalny plik-flagę (ignorowany przez git, nigdy go nie commituj):
 

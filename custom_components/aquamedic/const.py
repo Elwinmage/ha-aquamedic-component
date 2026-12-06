@@ -34,6 +34,10 @@ CONF_REFRESH_TOKEN = "refresh_token"
 CONF_TOKEN_EXPIRED_AT = "token_expired_at"
 CONF_TOKEN_CREATED_AT = "token_created_at"
 CONF_LOCAL_HOSTS = "local_hosts"  # optional: addresses of pumps reachable on the LAN
+# Pumps of an entry set up without an account, by their address alone: a list
+# of {"host", "did", "product_key", "name", "mac"}. Its presence is what makes
+# an entry "local only" (no username, no region, no cloud).
+CONF_LOCAL_DEVICES = "local_devices"
 CONF_API_MODE = "api_mode"
 CONF_DEVICE_LIST_API = "device_list_api"
 
@@ -197,3 +201,10 @@ DC_RUNNER_PRODUCT_KEY = "8879684725d14066922374e50889f893"
 # version 0x00000004). Unlike the pumps above it exposes no 48-slot scheduler:
 # each channel owns a 24-slot dose table (see doser.py).
 REEFDOSER_EVO5_PRODUCT_KEY = "0c50e51476964bc18bf8efd9a7b5fc87"
+
+# Reefdoser EVO 3 — 3-channel dosing pump (Gizwits product "Reef_Doser3").
+# Product key reported by a user of a real unit (issue #68). Its datapoint
+# document is the EVO 5 one without channels 4 and 5 (21 datapoints, see
+# scripts/devices_datapoints/), and the layout matches what the
+# Aqua-Medic-Local project reads from the pump on the local network.
+REEFDOSER_EVO3_PRODUCT_KEY = "87c15434fa4b4f18a83e79e8890f2843"

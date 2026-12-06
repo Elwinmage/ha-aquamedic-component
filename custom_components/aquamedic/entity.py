@@ -10,14 +10,9 @@ from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import (
-    DC_RUNNER_PRODUCT_KEY,
-    DC_RUNNER_SERIES_PRODUCT_KEY,
-    DOMAIN,
-    REEFDOSER_EVO5_PRODUCT_KEY,
-)
+from .const import DC_RUNNER_PRODUCT_KEY, DC_RUNNER_SERIES_PRODUCT_KEY, DOMAIN
 from .coordinator import AquaMedicCoordinator, AquaMedicDeviceData
-from .doser import channel_count
+from .doser import KNOWN_PRODUCTS, channel_count
 from .maintenance import (
     PUMP_ROLE_UNKNOWN,
     MaintenanceStore,
@@ -42,10 +37,10 @@ def resolve_model(product_key: str | None, channels: int = 0) -> str:
     """
     if product_key in _DC_RUNNER_MODEL_PRODUCT_KEYS:
         return "DC Runner"
-    if product_key == REEFDOSER_EVO5_PRODUCT_KEY:
-        return "Reefdoser EVO 5"
+    # A dosing pump is named after its channel count: the one of its product
+    # when it is known, else the one told by the dose tables it reports.
+    channels = KNOWN_PRODUCTS.get(product_key or "", channels)
     if channels:
-        # A dosing pump of another model: the name follows the channel count.
         return f"Reefdoser EVO {channels}"
     return "SmartDrift"
 

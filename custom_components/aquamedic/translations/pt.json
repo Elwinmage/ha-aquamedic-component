@@ -2,8 +2,28 @@
   "config": {
     "step": {
       "user": {
+        "title": "Aqua Medic",
+        "description": "Como pretende aceder às suas bombas?",
+        "menu_options": {
+          "cloud": "Com a minha conta Aqua Medic",
+          "local": "Apenas rede local, sem conta"
+        }
+      },
+      "cloud": {
         "title": "Aquamedic",
         "data": {}
+      },
+      "local": {
+        "title": "Aqua Medic — Rede local",
+        "description": "Indique o endereço de cada bomba na sua rede. Não é necessária nenhuma conta: as bombas são lidas e comandadas diretamente, nada passa pela nuvem. Atribua primeiro a cada bomba um endereço fixo (uma reserva DHCP no router). Não adicione uma bomba já configurada através da sua conta.",
+        "data": {
+          "local_hosts": "Endereços das bombas",
+          "scan_interval": "Intervalo de atualização (segundos)"
+        },
+        "data_description": {
+          "local_hosts": "Endereço IP de cada bomba, separados por vírgulas.",
+          "scan_interval": "Com que frequência o estado dos dispositivos é consultado (5–300 s)."
+        }
       },
       "reauth_confirm": {
         "title": "Aqua Medic — Reautenticação",
@@ -31,6 +51,13 @@
       "reauth_successful": "Reautenticação bem-sucedida. A integração foi recarregada.",
       "reconfigure_successful": "Configuração atualizada. A integração foi recarregada.",
       "entry_not_found": "Entrada de integração não encontrada."
+    },
+    "error": {
+      "invalid_host": "Endereço inválido. Use endereços IP ou nomes de host separados por vírgulas.",
+      "no_host": "Indique pelo menos um endereço.",
+      "cannot_identify": "Nenhuma bomba respondeu em {hosts}. Verifique o endereço e se a bomba está ligada e na mesma rede.",
+      "unsupported_pump": "A bomba em {hosts} é um modelo que esta integração ainda não sabe ler localmente. Por favor, abra um pedido.",
+      "already_configured_device": "A bomba em {hosts} já está configurada no Home Assistant."
     }
   },
   "options": {

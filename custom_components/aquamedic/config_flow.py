@@ -1,16 +1,23 @@
 """Config flow for the Aqua Medic integration.
 
 Steps:
-  user     → username + password + region (pre-selected from HA language)
+  user     → menu: with an Aqua Medic account (cloud), or the local network
+              alone (local)
+  cloud    → username + password + region (pre-selected from HA language)
               + scan_interval
   sim_host → (only when region == "sim") simulator host URL
+  local    → addresses of the pumps + scan_interval; no account. Also the
+              form of the reconfigure flow of an entry set up this way.
 
 Options flow:
   init  → scan_interval + addresses of pumps reachable on the local network
+          (scan_interval alone for an entry set up without an account, whose
+          addresses are changed by its reconfigure flow)
 """
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import logging
 import pathlib
@@ -19,7 +26,7 @@ from typing import Any
 
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     NumberSelector,
@@ -40,6 +47,7 @@ from .const import (
     CONF_ACCESS_TOKEN,
     CONF_API_MODE,
     CONF_DEVICE_LIST_API,
+    CONF_LOCAL_DEVICES,
     CONF_LOCAL_HOSTS,
     CONF_PASSWORD,
     CONF_REFRESH_TOKEN,
@@ -58,6 +66,9 @@ from .const import (
     MIN_SCAN_INTERVAL,
     SIM_DEFAULT_HOST,
 )
+from .datapoints import load_documents
+from .entity import resolve_model
+from .local import async_identify
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -95,6 +106,112 @@ def parse_local_hosts(text: str) -> list[str] | None:
         if item not in hosts:
             hosts.append(item)
     return hosts
+
+
+# ── Pumps set up by their address alone (no account) ──────────────────────────
+
+
+def _pump_name(product_key: str, mac: str, host: str) -> str:
+    """Name of a pump nobody named: its model, then the end of its MAC address.
+
+    A pump of an account carries the alias given in the Aqua Medic app. One
+    set up by its address has none, and may be renamed in Home Assistant.
+    """
+    tail = mac.replace(":", "")[-6:].upper() if mac else host
+    return f"{resolve_model(product_key)} {tail}"
+
+
+def _configured_dids(hass: HomeAssistant, skip_entry_id: str | None) -> set[str]:
+    """Pumps Home Assistant already knows, whichever entry they belong to."""
+    dids: set[str] = set()
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.entry_id == skip_entry_id:
+            continue
+        dids.update(d["did"] for d in entry.data.get(CONF_LOCAL_DEVICES, []))
+        coordinator = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+        dids.update(getattr(coordinator, "data", None) or {})
+    return dids
+
+
+async def async_local_devices(
+    hass: HomeAssistant,
+    hosts: list[str],
+    kept: dict[str, dict[str, Any]],
+    skip_entry_id: str | None = None,
+) -> tuple[list[dict[str, Any]], str | None, list[str]]:
+    """Identify the pump at each address.
+
+    Returns the pumps as they are stored in the config entry or, when some
+    address cannot be used, the error to show and the addresses it is about.
+    *kept* holds the pumps the entry already has, by address: they are not
+    asked again, so one that is switched off does not block a change.
+    """
+    documents = await hass.async_add_executor_job(load_documents)
+    taken = _configured_dids(hass, skip_entry_id)
+    # All the new addresses are asked at once: one that stays silent takes a
+    # few seconds to give up on.
+    new_hosts = [host for host in hosts if host not in kept]
+    answers = await asyncio.gather(*(async_identify(host) for host in new_hosts))
+    infos = dict(zip(new_hosts, answers, strict=True))
+    devices: list[dict[str, Any]] = []
+    silent: list[str] = []
+    unsupported: list[str] = []
+    duplicates: list[str] = []
+    for host in hosts:
+        device = kept.get(host)
+        if device is None:
+            info = infos[host]
+            if info is None:
+                silent.append(host)
+                continue
+            product_key = info["product_key"]
+            if product_key not in documents:
+                _LOGGER.warning(
+                    "The pump at %s is a product this integration has no "
+                    "datapoint layout for (product key %s): please report it",
+                    host,
+                    product_key,
+                )
+                unsupported.append(host)
+                continue
+            device = {
+                "host": host,
+                # A pump that only answered over TCP did not tell its did:
+                # its address stands for it.
+                "did": info["did"] or f"lan-{host}",
+                "product_key": product_key,
+                "name": _pump_name(product_key, info["mac"], host),
+                "mac": info["mac"],
+            }
+        if device["did"] in taken:
+            duplicates.append(host)
+            continue
+        taken.add(device["did"])
+        devices.append(device)
+    for error, about in (
+        ("cannot_identify", silent),
+        ("unsupported_pump", unsupported),
+        ("already_configured_device", duplicates),
+    ):
+        if about:
+            return [], error, about
+    return devices, None, []
+
+
+def _local_title(devices: list[dict[str, Any]]) -> str:
+    return "Local network: " + ", ".join(d["name"] for d in devices)
+
+
+def _local_schema(hosts: str, interval: int) -> vol.Schema:
+    """Return the vol.Schema for the local step."""
+    return vol.Schema(
+        {
+            vol.Required(
+                CONF_LOCAL_HOSTS, description={"suggested_value": hosts}
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+            vol.Required(CONF_SCAN_INTERVAL, default=interval): _interval_selector(),
+        }
+    )
 
 
 def _default_region(hass_language: str) -> str:
@@ -169,9 +286,11 @@ def _user_schema(default_region: str) -> vol.Schema:
 class AquaMedicConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle the Aqua Medic config flow.
 
-    Step 1 (user):    username, password, region, scan_interval
-    Step 2 (sim_host): shown only when region == "sim"; collects the
-                       simulator base URL (default: http://localhost:8080).
+    Step 1 (user):    menu, with an account (cloud) or without (local)
+    cloud:            username, password, region, scan_interval
+    sim_host:         shown only when region == "sim"; collects the
+                      simulator base URL (default: http://localhost:8080).
+    local:            addresses of the pumps, scan_interval
     """
 
     VERSION = 1
@@ -179,10 +298,69 @@ class AquaMedicConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self._user_input: dict[str, Any] = {}
         self._reauth_entry: ConfigEntry | None = None
+        # Entry being reconfigured, when it was set up without an account.
+        self._local_entry: ConfigEntry | None = None
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
+        """Ask how the pumps are reached: through an account, or locally."""
+        return self.async_show_menu(step_id="user", menu_options=["cloud", "local"])
+
+    async def async_step_local(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Pumps reached by their address alone, without an account."""
+        entry = self._local_entry
+        current: dict[str, Any] = dict(entry.data) if entry else {}
+        known: list[dict[str, Any]] = current.get(CONF_LOCAL_DEVICES, [])
+        hosts_text = ", ".join(d["host"] for d in known)
+        interval = current.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+        errors: dict[str, str] = {}
+        about: list[str] = []
+
+        if user_input is not None:
+            hosts_text = user_input.get(CONF_LOCAL_HOSTS, "")
+            interval = int(user_input.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
+            hosts = parse_local_hosts(hosts_text)
+            if hosts is None:
+                errors[CONF_LOCAL_HOSTS] = "invalid_host"
+            elif not hosts:
+                errors[CONF_LOCAL_HOSTS] = "no_host"
+            else:
+                devices, error, about = await async_local_devices(
+                    self.hass,
+                    hosts,
+                    {d["host"]: d for d in known},
+                    entry.entry_id if entry else None,
+                )
+                if error is not None:
+                    errors[CONF_LOCAL_HOSTS] = error
+                else:
+                    data = {CONF_LOCAL_DEVICES: devices, CONF_SCAN_INTERVAL: interval}
+                    title = _local_title(devices)
+                    if entry is None:
+                        return self.async_create_entry(title=title, data=data)
+                    # The title follows the pumps, unless the user chose one.
+                    if entry.title != _local_title(known):
+                        title = entry.title
+                    self.hass.config_entries.async_update_entry(
+                        entry, data=data, title=title
+                    )
+                    await self.hass.config_entries.async_reload(entry.entry_id)
+                    return self.async_abort(reason="reconfigure_successful")
+
+        return self.async_show_form(
+            step_id="local",
+            data_schema=_local_schema(hosts_text, interval),
+            errors=errors,
+            description_placeholders={"hosts": ", ".join(about)},
+        )
+
+    async def async_step_cloud(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Sign in to the Aqua Medic account."""
         errors: dict[str, str] = {}
 
         ha_lang = self.hass.config.language or "en"
@@ -204,7 +382,7 @@ class AquaMedicConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return await self._async_try_connect(errors)
 
         return self.async_show_form(
-            step_id="user",
+            step_id="cloud",
             data_schema=_user_schema(default_region),
             errors=errors,
         )
@@ -289,7 +467,7 @@ class AquaMedicConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 )
             ha_lang = self.hass.config.language or "en"
             return self.async_show_form(
-                step_id="user",
+                step_id="cloud",
                 data_schema=_user_schema(_default_region(ha_lang)),
                 errors=errors,
             )
@@ -436,6 +614,10 @@ class AquaMedicConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         entry = self.hass.config_entries.async_get_entry(entry_id)
         if entry is None:
             return self.async_abort(reason="entry_not_found")
+        if CONF_LOCAL_DEVICES in entry.data:
+            # No account to update: what changes is the list of addresses.
+            self._local_entry = entry
+            return await self.async_step_local()
         errors: dict[str, str] = {}
         current = entry.data
         region = current.get(CONF_REGION, "eu")
@@ -536,16 +718,24 @@ class AquaMedicOptionsFlow(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         errors: dict[str, str] = {}
+        # An entry set up without an account only has its interval here: its
+        # addresses are what it is made of, and are changed by reconfiguring.
+        local_only = CONF_LOCAL_DEVICES in self._config_entry.data
         current_hosts = ", ".join(self._config_entry.data.get(CONF_LOCAL_HOSTS, []))
         if user_input is not None:
-            hosts = parse_local_hosts(user_input.get(CONF_LOCAL_HOSTS, ""))
+            hosts = (
+                []
+                if local_only
+                else parse_local_hosts(user_input.get(CONF_LOCAL_HOSTS, ""))
+            )
             if hosts is None:
                 errors[CONF_LOCAL_HOSTS] = "invalid_host"
                 current_hosts = user_input.get(CONF_LOCAL_HOSTS, "")
             else:
                 new_data = dict(self._config_entry.data)
                 new_data[CONF_SCAN_INTERVAL] = int(user_input[CONF_SCAN_INTERVAL])
-                new_data[CONF_LOCAL_HOSTS] = hosts
+                if not local_only:
+                    new_data[CONF_LOCAL_HOSTS] = hosts
                 self.hass.config_entries.async_update_entry(
                     self._config_entry, data=new_data
                 )
@@ -558,17 +748,15 @@ class AquaMedicOptionsFlow(config_entries.OptionsFlow):
             CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
         )
 
+        fields: dict[Any, Any] = {
+            vol.Required(
+                CONF_SCAN_INTERVAL, default=current_interval
+            ): _interval_selector(),
+        }
+        if not local_only:
+            fields[vol.Optional(CONF_LOCAL_HOSTS, default=current_hosts)] = (
+                TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT))
+            )
         return self.async_show_form(
-            step_id="init",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        CONF_SCAN_INTERVAL, default=current_interval
-                    ): _interval_selector(),
-                    vol.Optional(CONF_LOCAL_HOSTS, default=current_hosts): TextSelector(
-                        TextSelectorConfig(type=TextSelectorType.TEXT)
-                    ),
-                }
-            ),
-            errors=errors,
+            step_id="init", data_schema=vol.Schema(fields), errors=errors
         )

@@ -10,6 +10,7 @@
     { "type": "dc_runner_return", "count": 1 },
     { "type": "dc_skimmer", "count": 1 },
     { "type": "reefdoser", "count": 1 },
-    { "type": "reefdoser3", "count": 1 }
+    { "type": "reefdoser3", "count": 1 },
+    { "type": "reefdoser1", "count": 1 }
   ]
 }

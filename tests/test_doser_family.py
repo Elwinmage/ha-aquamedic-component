@@ -8,7 +8,10 @@ from custom_components.aquamedic.binary_sensor import (
     async_setup_entry as binary_sensor_setup,
 )
 from custom_components.aquamedic.button import async_setup_entry as button_setup
-from custom_components.aquamedic.const import REEFDOSER_EVO5_PRODUCT_KEY
+from custom_components.aquamedic.const import (
+    REEFDOSER_EVO3_PRODUCT_KEY,
+    REEFDOSER_EVO5_PRODUCT_KEY,
+)
 from custom_components.aquamedic.coordinator import AquaMedicDeviceData
 from custom_components.aquamedic.doser import (
     DOSE_TABLE_LEN,
@@ -24,7 +27,8 @@ from tests.conftest import MOCK_DEVICE_ONLINE
 from tests.test_reefdoser import _setup
 
 EVO3_DID = "evo3-did"
-# The product key of the EVO 3 is not known yet: it is told by its tables.
+# A model whose product key is not known (as the EVO 3 was at first, and as
+# the EVO 1 still is) is told by its tables.
 EVO3_KEY = "unknown-evo3-product-key"
 BLANK = "00" * DOSE_TABLE_LEN
 EVO3_ATTRS = {
@@ -60,6 +64,8 @@ def evo3_coordinator(coordinator):
 def test_a_known_product_has_its_known_channel_count_even_without_data():
     assert channel_count(REEFDOSER_EVO5_PRODUCT_KEY, {}) == 5
     assert channel_count(REEFDOSER_EVO5_PRODUCT_KEY, None) == 5
+    assert channel_count(REEFDOSER_EVO3_PRODUCT_KEY, {}) == 3
+    assert channel_count(REEFDOSER_EVO3_PRODUCT_KEY, None) == 3
 
 
 @pytest.mark.parametrize(
@@ -97,6 +103,13 @@ def test_model_follows_the_channel_count():
     assert resolve_model(EVO3_KEY, 3) == "Reefdoser EVO 3"
     assert resolve_model(REEFDOSER_EVO5_PRODUCT_KEY, 5) == "Reefdoser EVO 5"
     assert resolve_model(EVO3_KEY) == "SmartDrift"
+
+
+def test_the_evo3_is_named_from_its_product_key():
+    assert REEFDOSER_EVO3_PRODUCT_KEY == "87c15434fa4b4f18a83e79e8890f2843"
+    assert resolve_model(REEFDOSER_EVO3_PRODUCT_KEY) == "Reefdoser EVO 3"
+    # The product wins over tables that would tell another channel count.
+    assert resolve_model(REEFDOSER_EVO3_PRODUCT_KEY, 5) == "Reefdoser EVO 3"
 
 
 def test_device_info_of_a_three_channel_pump(evo3_coordinator):

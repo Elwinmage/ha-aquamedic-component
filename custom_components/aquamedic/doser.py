@@ -1,13 +1,16 @@
-"""Dose-table codec for the Aqua Medic Reefdoser EVO 5.
+"""Dose-table codec for the Aqua Medic Reefdoser EVO 3 and EVO 5.
 
-The dosing pump has five channels. Each channel owns one binary datapoint
-(``CH1SWTime`` … ``CH5SWTime``) holding a table of 24 slots of 4 bytes::
+The dosing pump has up to five channels. Each channel owns one binary
+datapoint (``CH1SWTime`` … ``CH5SWTime``) holding a table of 24 slots of
+4 bytes::
 
     Byte0 hour   Byte1 minute   Byte2..3 amount in ml (uint16, big endian)
 
 A slot with a zero amount is empty (the app clears a slot by zeroing it).
-The pump doses the given amount once a day at the slot time while the
-channel timer (``Timer<n>ON``) is on.
+The pump doses the given amount at the slot time while the channel timer
+(``Timer<n>ON``) is on: every day when the channel interval
+(``IntervalT<n>``) is 0, else once every interval + 1 days (1 is every
+other day).
 
 This module is pure (no Home Assistant import) so the wire format can be
 tested on its own. Times are exchanged as minutes since midnight, like the
@@ -23,11 +26,11 @@ from __future__ import annotations
 from itertools import pairwise
 from typing import Any, Final
 
-from .const import REEFDOSER_EVO5_PRODUCT_KEY
+from .const import REEFDOSER_EVO3_PRODUCT_KEY, REEFDOSER_EVO5_PRODUCT_KEY
 from .schedule import ScheduleError, _to_bytes, format_minutes, parse_minutes
 
-# Most channels a dosing pump has (the EVO 5). Smaller models (the EVO 3) use
-# the same datapoint names for their first channels only.
+# Most channels a dosing pump has (the EVO 5). Smaller models (the EVO 3, the
+# EVO 1) use the same datapoint names for their first channels only.
 CHANNEL_COUNT: Final[int] = 5
 DOSE_SLOT_COUNT: Final[int] = 24
 DOSE_SLOT_LEN: Final[int] = 4
@@ -40,7 +43,10 @@ CHANNELS: Final[tuple[int, ...]] = tuple(range(1, CHANNEL_COUNT + 1))
 
 # Product keys whose channel count is known. Any other device is recognised
 # as a dosing pump by the dose tables it reports (see channel_count()).
-KNOWN_PRODUCTS: Final[dict[str, int]] = {REEFDOSER_EVO5_PRODUCT_KEY: 5}
+KNOWN_PRODUCTS: Final[dict[str, int]] = {
+    REEFDOSER_EVO5_PRODUCT_KEY: 5,
+    REEFDOSER_EVO3_PRODUCT_KEY: 3,
+}
 
 
 def channel_count(product_key: str | None, attrs: dict[str, Any] | None) -> int:

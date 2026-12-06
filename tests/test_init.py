@@ -25,6 +25,7 @@ from custom_components.aquamedic.const import (
     CONF_ACCESS_TOKEN,
     CONF_API_MODE,
     CONF_DEVICE_LIST_API,
+    CONF_LOCAL_DEVICES,
     CONF_PASSWORD,
     CONF_REFRESH_TOKEN,
     CONF_REGION,
@@ -32,9 +33,15 @@ from custom_components.aquamedic.const import (
     CONF_TOKEN_CREATED_AT,
     CONF_TOKEN_EXPIRED_AT,
     CONF_USERNAME,
+    DC_RUNNER_SERIES_PRODUCT_KEY,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    REEFDOSER_EVO3_PRODUCT_KEY,
 )
+from custom_components.aquamedic.coordinator import AquaMedicCoordinator
+from custom_components.aquamedic.datapoints import load_documents
+from custom_components.aquamedic.local import LocalError
+from custom_components.aquamedic.local_client import LocalOnlyClient
 from tests.conftest import MOCK_DID
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -460,3 +467,98 @@ async def test_remove_config_entry_device_when_entry_not_loaded(hass):
     entry = _make_real_entry(hass)
     device = _register_device(hass, entry, MOCK_DID)
     assert await async_remove_config_entry_device(hass, entry, device) is True
+
+
+# ── Entry set up without an account ───────────────────────────────────────────
+
+LOCAL_DEVICES = [
+    {
+        "host": "10.0.0.5",
+        "did": "runner-did",
+        "product_key": DC_RUNNER_SERIES_PRODUCT_KEY,
+        "name": "DC Runner 032A44",
+        "mac": "aa:bb:cc:03:2a:44",
+    },
+    {
+        "host": "10.0.0.6",
+        "did": "evo3-did",
+        "product_key": REEFDOSER_EVO3_PRODUCT_KEY,
+        "name": "Reefdoser EVO 3 5E9977",
+        "mac": "aa:bb:cc:5e:99:77",
+    },
+]
+
+
+async def test_setup_of_an_entry_without_an_account(hass):
+    """No login: the pumps of the entry, and the layouts of the integration."""
+    entry = _make_mock_entry()
+    entry.data = {CONF_LOCAL_DEVICES: LOCAL_DEVICES, CONF_SCAN_INTERVAL: 10}
+    mock_coord = _make_mock_coordinator(
+        data={"runner-did": MagicMock(name="DC Runner", is_online=False)}
+    )
+    with (
+        patch("custom_components.aquamedic.AquaMedicClient") as cloud,
+        patch("custom_components.aquamedic.async_get_clientsession") as session,
+        patch(
+            "custom_components.aquamedic.AquaMedicCoordinator", return_value=mock_coord
+        ) as coordinator_class,
+        patch(
+            "homeassistant.config_entries.ConfigEntries.async_forward_entry_setups",
+            new_callable=AsyncMock,
+        ) as forward,
+    ):
+        assert await async_setup_entry(hass, entry) is True
+
+    cloud.assert_not_called()
+    session.assert_not_called()
+    args, kwargs = coordinator_class.call_args
+    client = args[1]
+    assert isinstance(client, LocalOnlyClient)
+    assert kwargs["local_only"] is True
+    assert kwargs["scan_interval"] == 10
+    assert "local_hosts" not in kwargs
+    devices = await client.get_devices()
+    assert [(d["did"], d["local_host"]) for d in devices] == [
+        ("runner-did", "10.0.0.5"),
+        ("evo3-did", "10.0.0.6"),
+    ]
+    # The layouts shipped with the integration were handed to it.
+    document = await client.get_datapoints(REEFDOSER_EVO3_PRODUCT_KEY)
+    assert document["name"].startswith("Reef_Doser3")
+    assert hass.data[DOMAIN][entry.entry_id] is mock_coord
+    forward.assert_awaited_once()
+
+
+async def test_pumps_that_are_off_still_get_their_entities(hass):
+    """An entry without an account sets up even when no pump answers."""
+    from custom_components.aquamedic import PLATFORMS
+
+    class SilentPump:
+        def __init__(self, host, schema, *, writable=frozenset()):
+            self.host = host
+            self.writable = writable
+            self.async_read = AsyncMock(side_effect=LocalError("timeout"))
+
+    client = LocalOnlyClient(LOCAL_DEVICES, load_documents())
+    with patch("custom_components.aquamedic.coordinator.LocalPump", SilentPump):
+        coordinator = AquaMedicCoordinator(hass, client, local_only=True)
+        coordinator.data = await coordinator._async_update_data()
+    assert [d.is_online for d in coordinator.data.values()] == [False, False]
+
+    entry = MagicMock(spec=ConfigEntry)
+    entry.entry_id = "local-entry-id"
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+    added: list = []
+    for platform in PLATFORMS:
+        module = __import__(
+            f"custom_components.aquamedic.{platform}", fromlist=["async_setup_entry"]
+        )
+        await module.async_setup_entry(
+            hass, entry, lambda entities, **kw: added.extend(entities)
+        )
+    by_device = {"runner-did": 0, "evo3-did": 0}
+    for entity in added:
+        by_device[entity._did] += 1
+    # Each pump has its entities, known from its product alone.
+    assert by_device["runner-did"] > 10
+    assert by_device["evo3-did"] > 10

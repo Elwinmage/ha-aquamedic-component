@@ -17,15 +17,20 @@ from custom_components.aquamedic.config_flow import (
     AquaMedicConfigFlow,
     AquaMedicOptionsFlow,
     _default_region,
+    _local_title,
 )
 from custom_components.aquamedic.const import (
+    CONF_LOCAL_DEVICES,
+    CONF_LOCAL_HOSTS,
     CONF_PASSWORD,
     CONF_REGION,
     CONF_SCAN_INTERVAL,
     CONF_SIM_HOST,
     CONF_USERNAME,
+    DC_RUNNER_SERIES_PRODUCT_KEY,
     DEFAULT_REGION,
     DOMAIN,
+    REEFDOSER_EVO3_PRODUCT_KEY,
 )
 from tests.conftest import (
     MOCK_CONFIG_ENTRY_DATA,
@@ -47,6 +52,18 @@ def simulator_flag():
 
 
 # ── Shared input ──────────────────────────────────────────────────────────────
+
+
+async def _open_account_form(hass):
+    """Start the flow and take the account entry of its first menu."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    assert result["type"] == FlowResultType.MENU
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "cloud"}
+    )
+
 
 VALID_INPUT = {
     CONF_USERNAME: MOCK_USERNAME,
@@ -128,18 +145,24 @@ def test_options_flow_stores_entry():
 # ── Flow form display ─────────────────────────────────────────────────────────
 
 
-async def test_flow_shows_form(hass, register_config_flow):
+async def test_flow_starts_with_a_menu(hass, register_config_flow):
+    """With an account, or the local network alone."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
-    assert result["type"] == FlowResultType.FORM
+    assert result["type"] == FlowResultType.MENU
     assert result["step_id"] == "user"
+    assert result["menu_options"] == ["cloud", "local"]
+
+
+async def test_flow_shows_form(hass, register_config_flow):
+    result = await _open_account_form(hass)
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "cloud"
 
 
 async def test_flow_form_has_region_field(hass, register_config_flow):
-    result = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": config_entries.SOURCE_USER}
-    )
+    result = await _open_account_form(hass)
     assert result["type"] == FlowResultType.FORM
     # schema contains our 4 fields
     schema_keys = {str(k) for k in result["data_schema"].schema}
@@ -163,9 +186,7 @@ async def test_flow_success_creates_entry(hass, register_config_flow):
         MockClient.return_value.authenticate = AsyncMock()
         MockClient.return_value.get_devices = AsyncMock(return_value=[])
 
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
+        result = await _open_account_form(hass)
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], VALID_INPUT
         )
@@ -188,9 +209,7 @@ async def test_flow_success_calls_authenticate(hass, register_config_flow):
         MockClient.return_value.authenticate = AsyncMock()
         MockClient.return_value.get_devices = AsyncMock(return_value=[])
 
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
+        result = await _open_account_form(hass)
         await hass.config_entries.flow.async_configure(result["flow_id"], VALID_INPUT)
         MockClient.return_value.authenticate.assert_called_once()
 
@@ -206,9 +225,7 @@ async def test_flow_success_calls_get_devices(hass, register_config_flow):
         MockClient.return_value.authenticate = AsyncMock()
         MockClient.return_value.get_devices = AsyncMock(return_value=[])
 
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
+        result = await _open_account_form(hass)
         await hass.config_entries.flow.async_configure(result["flow_id"], VALID_INPUT)
         MockClient.return_value.get_devices.assert_called_once()
 
@@ -227,9 +244,7 @@ async def test_flow_invalid_auth_shows_error(hass, register_config_flow):
         MockClient.return_value.authenticate = AsyncMock(
             side_effect=AquaMedicAuthError("bad creds")
         )
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
+        result = await _open_account_form(hass)
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], VALID_INPUT
         )
@@ -249,9 +264,7 @@ async def test_flow_cannot_connect_shows_error(hass, register_config_flow):
         MockClient.return_value.authenticate = AsyncMock(
             side_effect=AquaMedicConnectionError("unreachable")
         )
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
+        result = await _open_account_form(hass)
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], VALID_INPUT
         )
@@ -271,9 +284,7 @@ async def test_flow_unknown_exception_shows_error(hass, register_config_flow):
         MockClient.return_value.authenticate = AsyncMock(
             side_effect=RuntimeError("unexpected")
         )
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
+        result = await _open_account_form(hass)
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], VALID_INPUT
         )
@@ -302,9 +313,7 @@ async def test_flow_error_allows_retry(hass, register_config_flow):
         MockClient.return_value.authenticate = AsyncMock(side_effect=auth_then_succeed)
         MockClient.return_value.get_devices = AsyncMock(return_value=[])
 
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
+        result = await _open_account_form(hass)
         # First attempt → error
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], VALID_INPUT
@@ -423,9 +432,7 @@ async def test_sim_flow_shows_sim_host_step(hass, register_config_flow, simulato
             return_value=MagicMock(),
         ),
     ):
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
+        result = await _open_account_form(hass)
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], SIM_INPUT_STEP1
         )
@@ -447,9 +454,7 @@ async def test_sim_flow_default_host_in_schema(
             return_value=MagicMock(),
         ),
     ):
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
+        result = await _open_account_form(hass)
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], SIM_INPUT_STEP1
         )
@@ -475,9 +480,7 @@ async def test_sim_flow_success_creates_entry(
         MockClient.return_value.authenticate = AsyncMock()
         MockClient.return_value.get_devices = AsyncMock(return_value=[])
 
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
+        result = await _open_account_form(hass)
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], SIM_INPUT_STEP1
         )
@@ -505,9 +508,7 @@ async def test_sim_flow_client_receives_sim_host(
         MockClient.return_value.authenticate = AsyncMock()
         MockClient.return_value.get_devices = AsyncMock(return_value=[])
 
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
+        result = await _open_account_form(hass)
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], SIM_INPUT_STEP1
         )
@@ -534,9 +535,7 @@ async def test_sim_flow_auth_error_returns_to_sim_host_step(
             side_effect=AquaMedicAuthError("bad")
         )
 
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
+        result = await _open_account_form(hass)
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], SIM_INPUT_STEP1
         )
@@ -564,9 +563,7 @@ async def test_sim_flow_cannot_connect_returns_to_sim_host_step(
             side_effect=AquaMedicConnectionError("unreachable")
         )
 
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
+        result = await _open_account_form(hass)
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], SIM_INPUT_STEP1
         )
@@ -638,9 +635,7 @@ async def test_sim_region_hidden_when_flag_absent(hass, register_config_flow):
 
     _SIM_FLAG.unlink(missing_ok=True)  # ensure flag is absent
 
-    result = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": config_entries.SOURCE_USER}
-    )
+    result = await _open_account_form(hass)
     assert result["type"] == FlowResultType.FORM
     # Extract the region selector options
     region_sel = next(
@@ -703,9 +698,7 @@ async def test_flow_persists_aep_tokens_in_entry(hass, register_config_flow):
         mock_instance.api_mode = "aep"
         mock_instance.device_list_api = "smart_home"
 
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
+        result = await _open_account_form(hass)
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], VALID_INPUT
         )
@@ -737,9 +730,7 @@ async def test_flow_skips_token_persistence_when_no_refresh_token(
         mock_instance.api_mode = "aep"
         mock_instance.device_list_api = "smart_home"
 
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
+        result = await _open_account_form(hass)
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], VALID_INPUT
         )
@@ -1196,3 +1187,349 @@ async def test_reconfigure_entry_not_found_aborts(hass, register_config_flow):
     )
     assert result["type"] == FlowResultType.ABORT
     assert result["reason"] == "entry_not_found"
+
+
+# ── Local network only: pumps set up by their address, without an account ─────
+
+RUNNER_HOST = "10.0.0.5"
+EVO3_HOST = "10.0.0.6"
+RUNNER_INFO = {
+    "ip": RUNNER_HOST,
+    "did": "runner-did",
+    "mac": "aa:bb:cc:03:2a:44",
+    "firmware": "04D30Q33",
+    "product_key": DC_RUNNER_SERIES_PRODUCT_KEY,
+}
+EVO3_INFO = {
+    "ip": EVO3_HOST,
+    "did": "evo3-did",
+    "mac": "aa:bb:cc:5e:99:77",
+    "firmware": "04D30Q33",
+    "product_key": REEFDOSER_EVO3_PRODUCT_KEY,
+}
+RUNNER_DEVICE = {
+    "host": RUNNER_HOST,
+    "did": "runner-did",
+    "product_key": DC_RUNNER_SERIES_PRODUCT_KEY,
+    "name": "DC Runner 032A44",
+    "mac": "aa:bb:cc:03:2a:44",
+}
+EVO3_DEVICE = {
+    "host": EVO3_HOST,
+    "did": "evo3-did",
+    "product_key": REEFDOSER_EVO3_PRODUCT_KEY,
+    "name": "Reefdoser EVO 3 5E9977",
+    "mac": "aa:bb:cc:5e:99:77",
+}
+
+
+def _pumps(answers: dict):
+    """Patch the identification: what answers at each address (nothing elsewhere)."""
+    return patch(
+        "custom_components.aquamedic.config_flow.async_identify",
+        new=AsyncMock(side_effect=answers.get),
+    )
+
+
+async def _open_local_form(hass):
+    """Start the flow and take the local network entry of its first menu."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "local"}
+    )
+
+
+@pytest.fixture
+def several_entries():
+    """Let a flow start while the integration already has an entry.
+
+    Home Assistant then reads the manifest to see whether the integration
+    allows a second entry, and these tests run without the integration being
+    installed in it.
+    """
+    with patch(
+        "homeassistant.config_entries._support_single_config_entry_only",
+        new=AsyncMock(return_value=False),
+    ):
+        yield
+
+
+async def _submit_local(hass, result, hosts: str, interval: int = 30):
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_LOCAL_HOSTS: hosts, CONF_SCAN_INTERVAL: interval}
+    )
+
+
+def _local_entry(hass, *devices, entry_id: str = "local-entry-id") -> MockConfigEntry:
+    """An entry as the local step creates it."""
+    pumps = list(devices or (RUNNER_DEVICE,))
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=_local_title(pumps),
+        data={CONF_LOCAL_DEVICES: pumps, CONF_SCAN_INTERVAL: 30},
+        entry_id=entry_id,
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+async def test_local_flow_shows_its_form(hass, register_config_flow):
+    result = await _open_local_form(hass)
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "local"
+    assert {str(k) for k in result["data_schema"].schema} == {
+        CONF_LOCAL_HOSTS,
+        CONF_SCAN_INTERVAL,
+    }
+    # No account is asked for.
+    assert result["description_placeholders"] == {"hosts": ""}
+
+
+async def test_local_flow_creates_an_entry_without_an_account(
+    hass, register_config_flow
+):
+    result = await _open_local_form(hass)
+    with (
+        _pumps({RUNNER_HOST: RUNNER_INFO, EVO3_HOST: EVO3_INFO}) as identify,
+        patch("custom_components.aquamedic.config_flow.AquaMedicClient") as cloud,
+    ):
+        result = await _submit_local(hass, result, f"{RUNNER_HOST}, {EVO3_HOST}", 10)
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Local network: DC Runner 032A44, Reefdoser EVO 3 5E9977"
+    assert result["data"] == {
+        CONF_LOCAL_DEVICES: [RUNNER_DEVICE, EVO3_DEVICE],
+        CONF_SCAN_INTERVAL: 10,
+    }
+    assert [call.args for call in identify.await_args_list] == [
+        (RUNNER_HOST,),
+        (EVO3_HOST,),
+    ]
+    cloud.assert_not_called()
+
+
+async def test_a_pump_that_did_not_tell_its_did_is_known_by_its_address(
+    hass, register_config_flow
+):
+    """Identified over TCP: the module information only tells the product."""
+    silent = {**RUNNER_INFO, "did": "", "mac": "", "firmware": ""}
+    result = await _open_local_form(hass)
+    with _pumps({RUNNER_HOST: silent}):
+        result = await _submit_local(hass, result, RUNNER_HOST)
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_LOCAL_DEVICES] == [
+        {
+            "host": RUNNER_HOST,
+            "did": f"lan-{RUNNER_HOST}",
+            "product_key": DC_RUNNER_SERIES_PRODUCT_KEY,
+            "name": f"DC Runner {RUNNER_HOST}",
+            "mac": "",
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "error"),
+    [("not an address!", "invalid_host"), (" , ", "no_host")],
+)
+async def test_local_flow_refuses_what_is_not_a_list_of_addresses(
+    hass, register_config_flow, text, error
+):
+    result = await _open_local_form(hass)
+    with _pumps({}) as identify:
+        result = await _submit_local(hass, result, text, 45)
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "local"
+    assert result["errors"] == {CONF_LOCAL_HOSTS: error}
+    identify.assert_not_awaited()
+
+
+async def test_local_flow_tells_which_address_does_not_answer(
+    hass, register_config_flow
+):
+    result = await _open_local_form(hass)
+    with _pumps({RUNNER_HOST: RUNNER_INFO}):
+        result = await _submit_local(hass, result, f"{RUNNER_HOST} 10.0.0.9 10.0.0.8")
+        assert result["type"] == FlowResultType.FORM
+        assert result["errors"] == {CONF_LOCAL_HOSTS: "cannot_identify"}
+        assert result["description_placeholders"] == {"hosts": "10.0.0.9, 10.0.0.8"}
+        # What was typed is still there, and can be corrected.
+        (hosts_key,) = (
+            k for k in result["data_schema"].schema if str(k) == CONF_LOCAL_HOSTS
+        )
+        assert hosts_key.description == {
+            "suggested_value": f"{RUNNER_HOST} 10.0.0.9 10.0.0.8"
+        }
+        result = await _submit_local(hass, result, RUNNER_HOST)
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_LOCAL_DEVICES] == [RUNNER_DEVICE]
+
+
+async def test_local_flow_refuses_a_product_it_has_no_layout_for(
+    hass, register_config_flow, caplog
+):
+    stranger = {**EVO3_INFO, "product_key": "f" * 32}
+    result = await _open_local_form(hass)
+    with _pumps({RUNNER_HOST: RUNNER_INFO, EVO3_HOST: stranger}):
+        result = await _submit_local(hass, result, f"{RUNNER_HOST}, {EVO3_HOST}")
+    assert result["type"] == FlowResultType.FORM
+    assert result["errors"] == {CONF_LOCAL_HOSTS: "unsupported_pump"}
+    assert result["description_placeholders"] == {"hosts": EVO3_HOST}
+    # The product key is logged, so that it can be reported.
+    assert "f" * 32 in caplog.text
+    assert "please report it" in caplog.text
+
+
+async def test_local_flow_refuses_a_pump_given_twice(hass, register_config_flow):
+    """One pump reachable at two addresses (or by name and by address)."""
+    result = await _open_local_form(hass)
+    with _pumps({RUNNER_HOST: RUNNER_INFO, "runner.lan": RUNNER_INFO}):
+        result = await _submit_local(hass, result, f"{RUNNER_HOST}, runner.lan")
+    assert result["type"] == FlowResultType.FORM
+    assert result["errors"] == {CONF_LOCAL_HOSTS: "already_configured_device"}
+    assert result["description_placeholders"] == {"hosts": "runner.lan"}
+
+
+async def test_local_flow_refuses_a_pump_of_another_local_entry(
+    hass, register_config_flow, several_entries
+):
+    _local_entry(hass)
+    result = await _open_local_form(hass)
+    with _pumps({RUNNER_HOST: RUNNER_INFO, EVO3_HOST: EVO3_INFO}):
+        result = await _submit_local(hass, result, f"{EVO3_HOST}, {RUNNER_HOST}")
+    assert result["errors"] == {CONF_LOCAL_HOSTS: "already_configured_device"}
+    assert result["description_placeholders"] == {"hosts": RUNNER_HOST}
+
+
+async def test_local_flow_refuses_a_pump_of_an_account(
+    hass, register_config_flow, several_entries
+):
+    """A pump the account entry already brought in must not be set up twice."""
+    account = MockConfigEntry(domain=DOMAIN, data=VALID_INPUT, entry_id="account-id")
+    account.add_to_hass(hass)
+    hass.data.setdefault(DOMAIN, {})["account-id"] = MagicMock(
+        data={"runner-did": MagicMock()}
+    )
+    result = await _open_local_form(hass)
+    with _pumps({RUNNER_HOST: RUNNER_INFO}):
+        result = await _submit_local(hass, result, RUNNER_HOST)
+    assert result["errors"] == {CONF_LOCAL_HOSTS: "already_configured_device"}
+
+
+async def test_local_flow_reports_a_silent_address_before_anything_else(
+    hass, register_config_flow
+):
+    stranger = {**EVO3_INFO, "product_key": "f" * 32}
+    result = await _open_local_form(hass)
+    with _pumps({EVO3_HOST: stranger}):
+        result = await _submit_local(hass, result, f"{EVO3_HOST}, 10.0.0.9")
+    assert result["errors"] == {CONF_LOCAL_HOSTS: "cannot_identify"}
+    assert result["description_placeholders"] == {"hosts": "10.0.0.9"}
+
+
+async def test_reconfigure_of_a_local_entry_changes_its_addresses(
+    hass, register_config_flow
+):
+    entry = _local_entry(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={
+            "source": config_entries.SOURCE_RECONFIGURE,
+            "entry_id": entry.entry_id,
+        },
+    )
+    # The form of the local network, with the current addresses: no account.
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "local"
+    (hosts_key,) = (
+        k for k in result["data_schema"].schema if str(k) == CONF_LOCAL_HOSTS
+    )
+    assert hosts_key.description == {"suggested_value": RUNNER_HOST}
+
+    with (
+        _pumps({EVO3_HOST: EVO3_INFO}) as identify,
+        patch(
+            "homeassistant.config_entries.ConfigEntries.async_reload",
+            new_callable=AsyncMock,
+        ) as reload,
+    ):
+        result = await _submit_local(hass, result, f"{RUNNER_HOST}, {EVO3_HOST}", 15)
+
+    assert result["type"] == FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    # The pump the entry already had was not asked again (it may be off), and
+    # is not taken for a pump of another entry.
+    identify.assert_awaited_once_with(EVO3_HOST)
+    assert entry.data == {
+        CONF_LOCAL_DEVICES: [RUNNER_DEVICE, EVO3_DEVICE],
+        CONF_SCAN_INTERVAL: 15,
+    }
+    assert entry.title == "Local network: DC Runner 032A44, Reefdoser EVO 3 5E9977"
+    reload.assert_awaited_once_with(entry.entry_id)
+
+
+async def test_reconfigure_of_a_local_entry_can_drop_a_pump(hass, register_config_flow):
+    entry = _local_entry(hass, RUNNER_DEVICE, EVO3_DEVICE)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={
+            "source": config_entries.SOURCE_RECONFIGURE,
+            "entry_id": entry.entry_id,
+        },
+    )
+    with (
+        _pumps({}) as identify,
+        patch(
+            "homeassistant.config_entries.ConfigEntries.async_reload",
+            new_callable=AsyncMock,
+        ),
+    ):
+        result = await _submit_local(hass, result, EVO3_HOST)
+    assert result["reason"] == "reconfigure_successful"
+    identify.assert_not_awaited()
+    assert entry.data[CONF_LOCAL_DEVICES] == [EVO3_DEVICE]
+    assert entry.title == "Local network: Reefdoser EVO 3 5E9977"
+
+
+async def test_reconfigure_of_a_local_entry_keeps_a_title_the_user_chose(
+    hass, register_config_flow
+):
+    entry = _local_entry(hass)
+    hass.config_entries.async_update_entry(entry, title="Sump")
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={
+            "source": config_entries.SOURCE_RECONFIGURE,
+            "entry_id": entry.entry_id,
+        },
+    )
+    with (
+        _pumps({EVO3_HOST: EVO3_INFO}),
+        patch(
+            "homeassistant.config_entries.ConfigEntries.async_reload",
+            new_callable=AsyncMock,
+        ),
+    ):
+        result = await _submit_local(hass, result, f"{RUNNER_HOST}, {EVO3_HOST}")
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_LOCAL_DEVICES] == [RUNNER_DEVICE, EVO3_DEVICE]
+    assert entry.title == "Sump"
+
+
+async def test_reconfigure_of_a_local_entry_keeps_it_on_an_error(
+    hass, register_config_flow
+):
+    entry = _local_entry(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={
+            "source": config_entries.SOURCE_RECONFIGURE,
+            "entry_id": entry.entry_id,
+        },
+    )
+    with _pumps({}):
+        result = await _submit_local(hass, result, f"{RUNNER_HOST}, 10.0.0.9")
+    assert result["type"] == FlowResultType.FORM
+    assert result["errors"] == {CONF_LOCAL_HOSTS: "cannot_identify"}
+    assert entry.data[CONF_LOCAL_DEVICES] == [RUNNER_DEVICE]

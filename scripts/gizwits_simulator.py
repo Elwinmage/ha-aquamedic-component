@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gizwits cloud API simulator for Aqua Medic devices.
+"""Gizwits simulator for Aqua Medic devices: cloud API and local network.
 
 Simulates the Gizwits REST API endpoints used by the ha-aquamedic-component
 integration, allowing integration testing without real hardware or cloud access.
@@ -11,6 +11,12 @@ Endpoints simulated:
     GET  /app/devdata/<did>/latest → returns live device attributes
     POST /app/control/<did>      → updates device attributes
     GET  /app/datapoint          → returns datapoint schema for a product_key
+
+A virtual device given an address of its own ("lan_ips") also answers on the
+local network like a real pump (Gizwits LAN protocol: discovery on UDP 12414,
+status reads and writes on TCP 12416), on the very same state as the cloud
+side. This is what the "Pump addresses on the local network" option of the
+integration talks to.
 
 Usage:
     sudo python3 gizwits_simulator.py [-c config.json]
@@ -26,29 +32,51 @@ Config format (gizwits_sim_config.json):
         "interface": "eth0",
         "port": 8080,
         "devices": [
-            {"type": "smartdrift", "count": 2},
+            {"type": "smartdrift", "count": 2,
+             "lan_ips": ["192.168.100.11", "192.168.100.12"]},
             {"type": "dc_runner",  "count": 1},
             {"type": "dc_skimmer", "count": 1},
             {"type": "reefdoser",  "count": 1},
-            {"type": "reefdoser3", "count": 1}
+            {"type": "reefdoser3", "count": 1, "lan_ips": ["192.168.100.13"]},
+            {"type": "reefdoser1", "count": 1}
         ]
     }
 
     "interface" is optional: if omitted, the default-route interface is
     auto-detected (falling back to eth0). It can also be overridden on the
     command line with -i/--interface.
+
+    "lan_ips" is optional: one address per device of the entry, in order (a
+    device without an address has no local side). Each address is added to the
+    interface like "virtual_ip" and removed on exit, so pick addresses that are
+    free on your network. Addresses in 127.0.0.0/8 need no setup.
+
+    "lan_udp": false, next to "lan_ips", makes the devices of the entry ignore
+    the discovery (UDP 12414): the integration then has to tell what they are
+    from their module information (TCP 12416), as it does for a pump that
+    does not answer the discovery.
+
+The local side works on its own: to try the integration without an account,
+choose "Local network only" when adding it and give the "lan_ips" addresses.
 """
 
 from __future__ import annotations
 
+import functools
+import glob
 import json
 import logging
 import os
 import re
+import socket
+import socketserver
+import struct
 import subprocess
 import sys
+import threading
 import time
 import uuid
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from optparse import OptionParser
 from typing import Any
@@ -76,10 +104,13 @@ DC_SKIMMER_PRODUCT_KEY = DC_RUNNER_SERIES_PRODUCT_KEY
 
 # Reefdoser EVO 5 dosing pump (captured from a real account).
 REEFDOSER_EVO5_PRODUCT_KEY = "0c50e51476964bc18bf8efd9a7b5fc87"
-# Reefdoser EVO 3: ASSUMED. The real product key has not been captured yet, so
-# this is a made-up key. The integration must recognise the pump from its
-# CH<n>SWTime tables alone, which is exactly what this simulated model checks.
-REEFDOSER_EVO3_SIM_PRODUCT_KEY = "ee03ee03ee03ee03ee03ee03ee03ee03"
+# Reefdoser EVO 3 dosing pump (product key reported by a user of a real unit,
+# issue #68; datapoints from the public Gizwits document of that key).
+REEFDOSER_EVO3_PRODUCT_KEY = "87c15434fa4b4f18a83e79e8890f2843"
+# Reefdoser EVO 1: ASSUMED. Its real product key is not known, so this is a
+# made-up key. The integration must recognise the pump from its CH<n>SWTime
+# table alone, which is exactly what this simulated model checks.
+REEFDOSER_EVO1_SIM_PRODUCT_KEY = "ee01ee01ee01ee01ee01ee01ee01ee01"
 
 PRODUCT_KEYS: dict[str, str] = {
     "smartdrift": SMARTDRIFT_PRODUCT_KEY,
@@ -90,7 +121,8 @@ PRODUCT_KEYS: dict[str, str] = {
     "dc_runner_return": DC_RUNNER_SERIES_PRODUCT_KEY,
     "dc_skimmer": DC_RUNNER_SERIES_PRODUCT_KEY,
     "reefdoser": REEFDOSER_EVO5_PRODUCT_KEY,
-    "reefdoser3": REEFDOSER_EVO3_SIM_PRODUCT_KEY,
+    "reefdoser3": REEFDOSER_EVO3_PRODUCT_KEY,
+    "reefdoser1": REEFDOSER_EVO1_SIM_PRODUCT_KEY,
 }
 
 PRODUCT_NAMES: dict[str, str] = {
@@ -100,6 +132,7 @@ PRODUCT_NAMES: dict[str, str] = {
     "dc_skimmer": "DC_Runner",
     "reefdoser": "Reef_Doser5",
     "reefdoser3": "Reef_Doser3",
+    "reefdoser1": "Reef_Doser1",
 }
 
 # ── Time-slot scheduler ───────────────────────────────────────────────────────
@@ -161,8 +194,8 @@ def _default_attrs_dc_skimmer() -> dict[str, Any]:
     Applies to both the DC Skimmer and the DC Runner return pump — they share
     the same product_key and datapoint schema (verified against two independent
     real captures: dev_alias "Abschäumer" and "AQD_032A44"). The 48 schedule
-    slots (AutoTimeNN) start blank; the clock blobs (YMDData, HMSData) are
-    omitted — the integration does not use them.
+    slots (AutoTimeNN) start blank; the datapoints not listed here (the clock
+    blobs YMDData and HMSData) are added zeroed from the schema.
     """
     return {
         "SwitchON": 1,
@@ -185,15 +218,30 @@ def _default_attrs_dc_skimmer() -> dict[str, Any]:
     }
 
 
-# ── Reefdoser dosing pump ─────────────────────────────────────────────────────
-# Datapoint schema captured from a real EVO 5 (see devices_datapoints/). The EVO 3
-# is the same family with 3 channels; its schema is derived from the EVO 5 one
-# by dropping channels 4 and 5 (assumed layout, not verified on hardware).
-REEFDOSER_CAPTURE = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
-    "devices_datapoints",
-    f"Reef_Doser5_{REEFDOSER_EVO5_PRODUCT_KEY}.json",
+# ── Datapoint documents ───────────────────────────────────────────────────────
+# The documents served by /app/datapoint are the ones kept in
+# devices_datapoints/: captures of real accounts, so the byte layout the local
+# network side needs (ids, offsets) is the one of the real pumps.
+CAPTURE_DIR = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "devices_datapoints"
 )
+
+
+@functools.cache
+def _capture(product_key: str) -> dict:
+    """Datapoint document of a product (treat it as read-only)."""
+    paths = sorted(glob.glob(os.path.join(CAPTURE_DIR, f"*_{product_key}.json")))
+    if not paths:
+        raise FileNotFoundError(f"no datapoint file for product {product_key}")
+    with open(paths[0], encoding="utf-8") as handle:
+        return json.load(handle)["datapoints"]
+
+
+# ── Reefdoser dosing pump ─────────────────────────────────────────────────────
+# The EVO 5 and the EVO 3 have their own datapoint document. The EVO 1 is the
+# same family with a single channel: its document is derived from the EVO 5 one
+# by dropping channels 2 to 5 (assumed layout, not verified on hardware; the
+# same derivation with 3 channels gives the real EVO 3 document).
 REEFDOSER_SLOT_COUNT = 24
 REEFDOSER_SLOT_LEN = 4
 REEFDOSER_TABLE_LEN = REEFDOSER_SLOT_COUNT * REEFDOSER_SLOT_LEN
@@ -237,17 +285,13 @@ def _default_attrs_reefdoser(channels: int = 5) -> dict[str, Any]:
 
 
 def _default_attrs_reefdoser3() -> dict[str, Any]:
-    """Initial attribute state for the (assumed) 3-channel Reefdoser EVO 3."""
+    """Initial attribute state for the 3-channel Reefdoser EVO 3."""
     return _default_attrs_reefdoser(3)
 
 
-def _datapoints_reefdoser(channels: int = 5) -> dict:
-    """Gizwits datapoint schema for a Reefdoser, loaded from the real capture."""
-    with open(REEFDOSER_CAPTURE, encoding="utf-8") as handle:
-        schema = json.load(handle)["datapoints"]
-    if channels >= 5:
-        return schema
-    return _reduce_reefdoser_schema(schema, channels)
+def _default_attrs_reefdoser1() -> dict[str, Any]:
+    """Initial attribute state for the (assumed) 1-channel Reefdoser EVO 1."""
+    return _default_attrs_reefdoser(1)
 
 
 _REEFDOSER_WORD_BITS = frozenset(
@@ -257,13 +301,19 @@ _REEFDOSER_WORD_BITS = frozenset(
 )
 
 
-def _reduce_reefdoser_schema(schema: dict, channels: int) -> dict:
+def _reduce_reefdoser_schema(
+    schema: dict, channels: int, product_key: str, name: str
+) -> dict:
     """Derive a smaller model's schema by dropping the extra channels.
 
     The remaining datapoints are re-numbered and moved so the status payload
-    stays contiguous, as it would on a real smaller pump.
+    stays contiguous, as it is on the real EVO 3.
     """
     suffix = re.compile(r"^(?:channe|Timer|IntervalT|CH)(\d)(?:ON|SWTime)?$")
+    # The calibration channel is an enum on just enough bits for the channels,
+    # with a label for every value of those bits (2 bits and 4 labels on the
+    # EVO 3, 3 bits and 5 labels on the EVO 5).
+    calset_bits = max(1, (channels - 1).bit_length())
     entities = []
     for entity in schema["entities"]:
         kept = []
@@ -272,15 +322,17 @@ def _reduce_reefdoser_schema(schema: dict, channels: int) -> dict:
             if match and int(match.group(1)) > channels:
                 continue
             item = dict(attr)
+            item["position"] = dict(attr["position"])
             if item["name"] == "CALSet":
-                item["enum"] = list(item["enum"])[:channels]
+                item["enum"] = list(item["enum"])[: 1 << calset_bits]
+                item["position"]["len"] = calset_bits
             kept.append(item)
         # Re-assign ids and byte offsets in order (bit fields share a word).
         offset = 0
         bit = 0
         for new_id, attr in enumerate(kept):
             attr["id"] = new_id
-            pos = dict(attr["position"])
+            pos = attr["position"]
             if pos["unit"] == "bit" and attr["name"] in _REEFDOSER_WORD_BITS:
                 pos["byte_offset"] = 0
                 pos["bit_offset"] = bit
@@ -289,17 +341,24 @@ def _reduce_reefdoser_schema(schema: dict, channels: int) -> dict:
             else:
                 pos["byte_offset"] = offset
                 offset += pos["len"] if pos["unit"] == "byte" else 1
-            attr["position"] = pos
         entities.append({**entity, "attrs": kept})
     return {
-        **schema,
+        "name": name,
+        "packetVersion": schema["packetVersion"],
+        "protocolType": schema["protocolType"],
+        "product_key": product_key,
         "entities": entities,
-        "product_key": REEFDOSER_EVO3_SIM_PRODUCT_KEY,
     }
 
 
-def _datapoints_reefdoser3() -> dict:
-    return _datapoints_reefdoser(3)
+@functools.cache
+def _datapoints_reefdoser1() -> dict:
+    return _reduce_reefdoser_schema(
+        _capture(REEFDOSER_EVO5_PRODUCT_KEY),
+        1,
+        REEFDOSER_EVO1_SIM_PRODUCT_KEY,
+        "Reef_Doser1",
+    )
 
 
 DEFAULT_ATTRS: dict[str, Any] = {
@@ -312,138 +371,18 @@ DEFAULT_ATTRS: dict[str, Any] = {
     "dc_skimmer": _default_attrs_dc_skimmer,
     "reefdoser": _default_attrs_reefdoser,
     "reefdoser3": _default_attrs_reefdoser3,
+    "reefdoser1": _default_attrs_reefdoser1,
 }
 
 # ── Datapoint schemas ─────────────────────────────────────────────────────────
 
 
-def _datapoints_smartdrift() -> dict:
-    """Gizwits datapoint schema for SmartDrift."""
-    return {
-        "entities": [
-            {
-                "display_name": "Main Control",
-                "attrs": [
-                    {
-                        "name": "SwitchON",
-                        "display_name": "Power Switch",
-                        "type": "bool",
-                        "rw": "rw",
-                    },
-                    {
-                        "name": "PulseTide",
-                        "display_name": "Wave Type",
-                        "type": "bool",
-                        "rw": "rw",
-                    },
-                    {
-                        "name": "FeedSwitch",
-                        "display_name": "Feeding Mode",
-                        "type": "bool",
-                        "rw": "rw",
-                    },
-                    {
-                        "name": "TimerON",
-                        "display_name": "Timer",
-                        "type": "bool",
-                        "rw": "rw",
-                    },
-                    {
-                        "name": "Mode",
-                        "display_name": "Wave Mode",
-                        "type": "enum",
-                        "rw": "rw",
-                        "enum": ["随机造浪", "正弦波", "定频", "水流"],
-                    },
-                    {
-                        "name": "Linkage",
-                        "display_name": "Linkage",
-                        "type": "enum",
-                        "rw": "rw",
-                        "enum": ["独立", "主机", "从机"],
-                    },
-                    {
-                        "name": "Flow",
-                        "display_name": "Flow Rate",
-                        "type": "uint8",
-                        "rw": "rw",
-                        "min": 0,
-                        "max": 100,
-                        "unit": "%",
-                    },
-                    {
-                        "name": "Frequency",
-                        "display_name": "Frequency",
-                        "type": "uint8",
-                        "rw": "rw",
-                        "min": 0,
-                        "max": 100,
-                        "unit": "%",
-                    },
-                    {
-                        "name": "FeedTime",
-                        "display_name": "Feeding Duration",
-                        "type": "uint8",
-                        "rw": "rw",
-                        "min": 1,
-                        "max": 60,
-                        "unit": "min",
-                    },
-                ],
-            },
-            {
-                "display_name": "Faults",
-                "attrs": [
-                    {
-                        "name": "Fault_Overcurrent",
-                        "display_name": "Overcurrent Fault",
-                        "type": "bool",
-                        "rw": "ro",
-                    },
-                    {
-                        "name": "Fault_Overvoltage",
-                        "display_name": "Overvoltage Fault",
-                        "type": "bool",
-                        "rw": "ro",
-                    },
-                    {
-                        "name": "Fault_OverTemp",
-                        "display_name": "Overtemperature Fault",
-                        "type": "bool",
-                        "rw": "ro",
-                    },
-                    {
-                        "name": "Fault_Undervoltage",
-                        "display_name": "Undervoltage Fault",
-                        "type": "bool",
-                        "rw": "ro",
-                    },
-                    {
-                        "name": "Fault_Lockedrotor",
-                        "display_name": "Locked Rotor Fault",
-                        "type": "bool",
-                        "rw": "ro",
-                    },
-                    {
-                        "name": "Fault_no_liveload",
-                        "display_name": "No Load Fault",
-                        "type": "bool",
-                        "rw": "ro",
-                    },
-                    {
-                        "name": "Fault_UART",
-                        "display_name": "UART Comm Fault",
-                        "type": "bool",
-                        "rw": "ro",
-                    },
-                ],
-            },
-        ]
-    }
-
-
 def _datapoints_dc_runner() -> dict:
-    """Gizwits datapoint schema for a DC Runner return pump."""
+    """Datapoint schema of the speculative legacy DC Runner.
+
+    Hand-written, since no real pump ever showed this product: it has no byte
+    layout, so this model has no local network side.
+    """
     return {
         "entities": [
             {
@@ -499,141 +438,223 @@ def _datapoints_dc_runner() -> dict:
     }
 
 
-def _datapoints_dc_skimmer() -> dict:
-    """Gizwits datapoint schema for a DC Skimmer (mirrors the real device)."""
-    return {
-        "entities": [
-            {
-                "display_name": "Main Control",
-                "attrs": [
-                    {
-                        "name": "SwitchON",
-                        "display_name": "Power Switch",
-                        "type": "bool",
-                        "rw": "rw",
-                    },
-                    {
-                        "name": "Mode",
-                        "display_name": "Control Source",
-                        "type": "bool",
-                        "rw": "rw",
-                    },
-                    {
-                        "name": "FeedSwitch",
-                        "display_name": "Feeding Mode",
-                        "type": "bool",
-                        "rw": "rw",
-                    },
-                    {
-                        "name": "TimerON",
-                        "display_name": "Timer",
-                        "type": "bool",
-                        "rw": "rw",
-                    },
-                    {
-                        "name": "AutoMode",
-                        "display_name": "Timer Mode",
-                        "type": "enum",
-                        "rw": "rw",
-                        "enum": ["停机", "自动", "喂食"],
-                    },
-                    {
-                        "name": "Motor_Speed",
-                        "display_name": "Motor Speed",
-                        "type": "uint8",
-                        "rw": "rw",
-                        # Device spec is 0-100; 0 stops the motor, running range 30-100.
-                        "min": 0,
-                        "max": 100,
-                        "unit": "%",
-                    },
-                    {
-                        "name": "FeedTime",
-                        "display_name": "Feeding Duration",
-                        "type": "uint8",
-                        "rw": "rw",
-                        "min": 1,
-                        "max": 60,
-                        "unit": "min",
-                    },
-                    {
-                        "name": "AutoGears",
-                        "display_name": "Timer Speed",
-                        "type": "uint8",
-                        "rw": "rw",
-                        "min": 0,
-                        "max": 100,
-                        "unit": "%",
-                    },
-                    {
-                        "name": "AutoFeedTime",
-                        "display_name": "Timer Feeding Time",
-                        "type": "uint8",
-                        "rw": "rw",
-                        "min": 1,
-                        "max": 60,
-                        "unit": "min",
-                    },
-                ],
-            },
-            {
-                "display_name": "Faults",
-                "attrs": [
-                    {
-                        "name": "Fault_Overcurrent",
-                        "display_name": "Overcurrent Fault",
-                        "type": "bool",
-                        "rw": "ro",
-                    },
-                    {
-                        "name": "Fault_Overvoltage",
-                        "display_name": "Overvoltage Fault",
-                        "type": "bool",
-                        "rw": "ro",
-                    },
-                    {
-                        "name": "Fault_OverTemp",
-                        "display_name": "Overtemperature Fault",
-                        "type": "bool",
-                        "rw": "ro",
-                    },
-                    {
-                        "name": "Fault_Undervoltage",
-                        "display_name": "Undervoltage Fault",
-                        "type": "bool",
-                        "rw": "ro",
-                    },
-                    {
-                        "name": "Fault_Lockedrotor",
-                        "display_name": "Locked Rotor Fault",
-                        "type": "bool",
-                        "rw": "ro",
-                    },
-                    {
-                        "name": "Fault_no_liveload",
-                        "display_name": "No Load Fault",
-                        "type": "bool",
-                        "rw": "ro",
-                    },
-                    {
-                        "name": "Fault_UART",
-                        "display_name": "UART Comm Fault",
-                        "type": "bool",
-                        "rw": "ro",
-                    },
-                ],
-            },
-        ]
-    }
-
-
-DATAPOINTS: dict[str, Any] = {
-    SMARTDRIFT_PRODUCT_KEY: _datapoints_smartdrift,
+DATAPOINTS: dict[str, Callable[[], dict]] = {
+    SMARTDRIFT_PRODUCT_KEY: functools.partial(_capture, SMARTDRIFT_PRODUCT_KEY),
     DC_RUNNER_PRODUCT_KEY: _datapoints_dc_runner,
-    DC_SKIMMER_PRODUCT_KEY: _datapoints_dc_skimmer,
-    REEFDOSER_EVO5_PRODUCT_KEY: _datapoints_reefdoser,
-    REEFDOSER_EVO3_SIM_PRODUCT_KEY: _datapoints_reefdoser3,
+    DC_SKIMMER_PRODUCT_KEY: functools.partial(_capture, DC_RUNNER_SERIES_PRODUCT_KEY),
+    REEFDOSER_EVO5_PRODUCT_KEY: functools.partial(_capture, REEFDOSER_EVO5_PRODUCT_KEY),
+    REEFDOSER_EVO3_PRODUCT_KEY: functools.partial(_capture, REEFDOSER_EVO3_PRODUCT_KEY),
+    REEFDOSER_EVO1_SIM_PRODUCT_KEY: _datapoints_reefdoser1,
 }
+
+# ── Local network (Gizwits LAN protocol) ──────────────────────────────────────
+# What a pump answers on the local network, as checked on a SmartDrift 11.1
+# and, by the Aqua-Medic-Local project, on a DC Runner 2.3 and a Reefdoser
+# EVO 3. A packet is 00 00 00 03, a varint length, a flag byte, the command
+# and the payload.
+#
+#   UDP 12414  0x0003 → 0x0004   who are you: did, mac, firmware, product key
+#   TCP 12416  0x0006 → 0x0007   passcode
+#              0x0008 → 0x0009   login with the passcode (00: accepted)
+#              0x0015 → 0x0016   heartbeat
+#              0x0013 → 0x0014   module information, ending with the product key
+#              0x0090 → 0x0091   status exchange without a sequence number
+#              0x0093 → 0x0094   status exchange with a sequence number
+#
+# A status exchange starts with an action: 0x01 write (flags, then data),
+# 0x02 read, 0x03 read reply, 0x04 report (sent to every client when the
+# status changes).
+LAN_UDP_PORT = 12414
+LAN_TCP_PORT = 12416
+LAN_HEADER = b"\x00\x00\x00\x03"
+LAN_DISCOVER = 0x0003
+LAN_DISCOVER_REPLY = 0x0004
+LAN_PASSCODE = 0x0006
+LAN_PASSCODE_REPLY = 0x0007
+LAN_LOGIN = 0x0008
+LAN_LOGIN_REPLY = 0x0009
+LAN_MODULE_INFO = 0x0013
+LAN_MODULE_INFO_REPLY = 0x0014
+LAN_PING = 0x0015
+LAN_PONG = 0x0016
+LAN_NOTICE = 0x0062
+LAN_STATUS = 0x0090
+LAN_STATUS_REPLY = 0x0091
+LAN_STATUS_SN = 0x0093
+LAN_STATUS_SN_REPLY = 0x0094
+LAN_ACTION_WRITE = 0x01
+LAN_ACTION_READ = 0x02
+LAN_ACTION_READ_REPLY = 0x03
+LAN_ACTION_REPORT = 0x04
+
+# Wi-Fi module of each model: hardware and firmware versions. The SmartDrift
+# firmware and the DC Runner pair were read on real pumps. The SmartDrift
+# hardware version is assumed, and so is the module of the dosing pumps (the
+# one of the DC Runner).
+LAN_MODULES: dict[str, tuple[str, str]] = {
+    "smartdrift": ("00ESP826", "04020B25"),
+}
+LAN_DEFAULT_MODULE = ("0ESP32C3", "04D30Q33")
+# Models whose module, as seen on the real pumps, repeats the login reply,
+# follows it with a notice and sets the flag byte of a write acknowledgement.
+LAN_CHATTY_TYPES = frozenset(
+    {"dc_runner_return", "dc_skimmer", "reefdoser", "reefdoser3", "reefdoser1"}
+)
+
+
+def lan_packet(cmd: int, payload: bytes = b"", flag: int = 0) -> bytes:
+    """Packet: header | varint length | flag | command | payload."""
+    body = bytes([flag]) + struct.pack(">H", cmd) + payload
+    length = len(body)
+    size = bytearray()
+    while True:
+        byte = length & 0x7F
+        length >>= 7
+        size.append(byte | 0x80 if length else byte)
+        if not length:
+            return LAN_HEADER + bytes(size) + body
+
+
+def lan_split(data: bytes) -> tuple[int, bytes, int] | None:
+    """First complete packet of *data* as (command, payload, bytes used).
+
+    None while the packet is incomplete; ValueError when *data* cannot be the
+    start of a packet.
+    """
+    if data[:4] != LAN_HEADER[: len(data)]:
+        raise ValueError("not a Gizwits packet")
+    length, shift, i = 0, 0, 4
+    while True:
+        if i >= len(data):
+            return None
+        byte = data[i]
+        i += 1
+        length |= (byte & 0x7F) << shift
+        shift += 7
+        if not byte & 0x80:
+            break
+        if shift > 21:
+            raise ValueError("bad packet length")
+    if length < 3:
+        raise ValueError("packet too short to hold a command")
+    if len(data) < i + length:
+        return None
+    body = data[i : i + length]
+    return struct.unpack(">H", body[1:3])[0], body[3:], i + length
+
+
+def _lan_lv(data: bytes) -> bytes:
+    return struct.pack(">H", len(data)) + data
+
+
+class LanLayout:
+    """Byte layout of the status block of a product, from its datapoint document.
+
+    Bit fields sharing a byte offset form one big-endian word whose bit 0 is
+    the least significant bit. A write carries one flag bit per datapoint id,
+    then the writable part of the status block.
+    """
+
+    def __init__(self, document: dict) -> None:
+        self.attrs: list[dict] = document["entities"][0]["attrs"]
+        writable = [a for a in self.attrs if a["type"] == "status_writable"]
+        self.length = max(self._end(a) for a in self.attrs)
+        self.write_length = max(self._end(a) for a in writable)
+        self.flag_bytes = max(a["id"] for a in writable) // 8 + 1
+        self._writable = writable
+        self._words: dict[int, int] = {}
+        for attr in self.attrs:
+            pos = attr["position"]
+            if pos["unit"] == "bit":
+                self._words[pos["byte_offset"]] = max(
+                    self._words.get(pos["byte_offset"], 0), self._end(attr)
+                )
+
+    @staticmethod
+    def _end(attr: dict) -> int:
+        pos = attr["position"]
+        if pos["unit"] == "bit":
+            return pos["byte_offset"] + (pos["bit_offset"] + pos["len"] + 7) // 8
+        return pos["byte_offset"] + pos["len"]
+
+    @staticmethod
+    def zero(attr: dict) -> Any:
+        """Value of a datapoint nobody has set yet."""
+        if attr["data_type"] == "binary":
+            return "00" * attr["position"]["len"]
+        return 0
+
+    def encode(self, values: dict[str, Any]) -> bytes:
+        """Status block holding *values* (what is missing or unreadable is 0)."""
+        block = bytearray(self.length)
+        for attr in self.attrs:
+            pos = attr["position"]
+            offset = pos["byte_offset"]
+            value = values.get(attr["name"], 0)
+            if attr["data_type"] == "binary":
+                try:
+                    raw = bytes.fromhex(value)[: pos["len"]]
+                except (TypeError, ValueError):
+                    raw = b""
+                block[offset : offset + pos["len"]] = raw.ljust(pos["len"], b"\x00")
+                continue
+            try:
+                number = int(value)
+            except (TypeError, ValueError):
+                number = 0
+            if pos["unit"] == "bit":
+                end = self._words[offset]
+                word = int.from_bytes(block[offset:end], "big")
+                word |= (number & ((1 << pos["len"]) - 1)) << pos["bit_offset"]
+                block[offset:end] = word.to_bytes(end - offset, "big")
+            else:
+                block[offset : offset + pos["len"]] = (
+                    number & ((1 << (8 * pos["len"])) - 1)
+                ).to_bytes(pos["len"], "big")
+        return bytes(block)
+
+    def decode_write(self, flags: bytes, data: bytes) -> dict[str, Any]:
+        """Datapoints a write changes, as the cloud API carries them.
+
+        Only the datapoints whose flag is set are read from *data*: numbers
+        for booleans, enum indexes and integers, hex strings for binary ones.
+        """
+        if len(flags) != self.flag_bytes or len(data) < self.write_length:
+            raise ValueError(
+                f"write of {len(flags)} flag byte(s) and {len(data)} data byte(s), "
+                f"expected {self.flag_bytes} and {self.write_length}"
+            )
+        mask = int.from_bytes(flags, "big")
+        changes: dict[str, Any] = {}
+        for attr in self._writable:
+            if not mask & (1 << attr["id"]):
+                continue
+            pos = attr["position"]
+            offset = pos["byte_offset"]
+            if attr["data_type"] == "binary":
+                changes[attr["name"]] = data[offset : offset + pos["len"]].hex()
+            elif pos["unit"] == "bit":
+                word = int.from_bytes(data[offset : self._words[offset]], "big")
+                changes[attr["name"]] = (word >> pos["bit_offset"]) & (
+                    (1 << pos["len"]) - 1
+                )
+            else:
+                changes[attr["name"]] = int.from_bytes(
+                    data[offset : offset + pos["len"]], "big"
+                )
+        return changes
+
+
+def lan_layout_for(product_key: str) -> LanLayout | None:
+    """Status layout of a product, None when its document has no byte layout."""
+    factory = DATAPOINTS.get(product_key)
+    if factory is None:
+        return None
+    try:
+        return LanLayout(factory())
+    except (KeyError, IndexError, TypeError, ValueError):
+        return None
+
 
 # ── Virtual device registry ───────────────────────────────────────────────────
 
@@ -654,6 +675,23 @@ class VirtualDevice:
         self.is_online = True
         self.attrs: dict[str, Any] = DEFAULT_ATTRS[device_type]()
         self.updated_at = int(time.time())
+        # The cloud side and the local network side run in different threads.
+        self.lock = threading.Lock()
+        # Called after every change of the attributes (local network reports).
+        self.listeners: list[Callable[[], None]] = []
+        # Local network identity, as stable as the did.
+        self.layout = lan_layout_for(self.product_key)
+        self.lan_ip: str | None = None
+        self.lan_udp = True
+        self.lan_mac = bytes([0x02]) + stable.bytes[:5]
+        self.lan_passcode = stable.hex[:10].upper().encode("ascii")
+        self.lan_hardware, self.lan_firmware = LAN_MODULES.get(
+            device_type, LAN_DEFAULT_MODULE
+        )
+        if self.layout is not None:
+            # A real pump reports every datapoint of its document.
+            for attr in self.layout.attrs:
+                self.attrs.setdefault(attr["name"], LanLayout.zero(attr))
 
     def to_binding(self) -> dict:
         """Return the device representation for /app/bindings."""
@@ -668,21 +706,41 @@ class VirtualDevice:
 
     def to_latest(self) -> dict:
         """Return the device data representation for /app/devdata/<did>/latest."""
-        return {
-            "did": self.did,
-            "attr": dict(self.attrs),
-            "updated_at": self.updated_at,
-        }
+        with self.lock:
+            return {
+                "did": self.did,
+                "attr": dict(self.attrs),
+                "updated_at": self.updated_at,
+            }
 
     def update_attrs(self, attrs: dict[str, Any]) -> None:
         """Apply a control payload to the device state."""
-        for key, value in attrs.items():
-            if key in self.attrs:
-                self.attrs[key] = value
-                log.info("  [%s] %s → %s", self.alias, key, value)
-            else:
-                log.warning("  [%s] unknown attr '%s' — ignored", self.alias, key)
-        self.updated_at = int(time.time())
+        with self.lock:
+            for key, value in attrs.items():
+                if key in self.attrs:
+                    self.attrs[key] = value
+                    log.info("  [%s] %s → %s", self.alias, key, value)
+                else:
+                    log.warning("  [%s] unknown attr '%s' — ignored", self.alias, key)
+            self.updated_at = int(time.time())
+        for notify in list(self.listeners):
+            notify()
+
+    def lan_status(self) -> bytes:
+        """Status block the pump reports on the local network."""
+        assert self.layout is not None
+        with self.lock:
+            return self.layout.encode(self.attrs)
+
+    def lan_module_info(self) -> bytes:
+        """Module information: versions, padding, then the product key.
+
+        Layout of the answer of a real DC Runner 2.3: five 8-character
+        versions (module hardware and firmware, pump hardware and firmware,
+        protocol), 11 zero bytes, a space and the product key.
+        """
+        versions = self.lan_hardware + self.lan_firmware + "030000010303000000000002"
+        return versions.encode("ascii") + bytes(11) + b" " + self.product_key.encode()
 
     def toggle_online(self) -> None:
         self.is_online = not self.is_online
@@ -707,12 +765,24 @@ class SimulatorState:
             if dtype not in PRODUCT_KEYS:
                 log.warning("Unknown device type '%s' — skipped", dtype)
                 continue
+            lan_ips = list(entry.get("lan_ips", []))
             for i in range(entry.get("count", 1)):
                 idx = counts.get(dtype, 0)
                 dev = VirtualDevice(dtype, idx)
                 self.devices[dev.did] = dev
                 counts[dtype] = idx + 1
                 log.info("  Registered: %s  (did=%s)", dev.alias, dev.did)
+                if i >= len(lan_ips):
+                    continue
+                if dev.layout is None:
+                    log.warning(
+                        "  [%s] no byte layout for this model — no local side at %s",
+                        dev.alias,
+                        lan_ips[i],
+                    )
+                    continue
+                dev.lan_ip = lan_ips[i]
+                dev.lan_udp = bool(entry.get("lan_udp", True))
 
         # Active tokens: token → username
         self._tokens: dict[str, str] = {}
@@ -926,6 +996,233 @@ class GizwitsServer(HTTPServer):
         return BoundHandler
 
 
+# ── Local network side of a device ────────────────────────────────────────────
+
+
+class _LanTCPServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+    def __init__(self, address: tuple[str, int], pump: LanPump) -> None:
+        self.pump = pump
+        super().__init__(address, _LanTCPHandler)
+
+
+class _LanTCPHandler(socketserver.BaseRequestHandler):
+    """One client of a pump: passcode, login, then status exchanges."""
+
+    def handle(self) -> None:
+        pump: LanPump = self.server.pump  # type: ignore[attr-defined]
+        peer = self.client_address[0]
+        logged_in = False
+        buf = b""
+        try:
+            while chunk := self.request.recv(4096):
+                buf += chunk
+                while (found := lan_split(buf)) is not None:
+                    cmd, payload, used = found
+                    buf = buf[used:]
+                    logged_in = pump.answer(self.request, peer, cmd, payload, logged_in)
+        except ValueError as exc:
+            log.warning(
+                "LAN    [%s] %s from %s — closing", pump.device.alias, exc, peer
+            )
+        except OSError:
+            pass
+        finally:
+            pump.forget(self.request)
+
+
+class LanPump:
+    """A virtual device on the local network: UDP discovery and TCP sessions."""
+
+    def __init__(
+        self,
+        device: VirtualDevice,
+        ip: str,
+        *,
+        udp_port: int = LAN_UDP_PORT,
+        tcp_port: int = LAN_TCP_PORT,
+    ) -> None:
+        self.device = device
+        self.ip = ip
+        # None: a pump that does not answer the discovery.
+        self.udp_port = udp_port if device.lan_udp else None
+        self.tcp_port = tcp_port
+        self.chatty = device.device_type in LAN_CHATTY_TYPES
+        # Logged-in clients: they all get the status reports.
+        self._clients: set[socket.socket] = set()
+        self._send_lock = threading.Lock()
+        self._udp: socket.socket | None = None
+        self._tcp: _LanTCPServer | None = None
+        # Every change of the device, whoever makes it, is reported.
+        device.listeners.append(self.report)
+
+    def start(self) -> None:
+        """Open the ports of the pump and serve them in the background."""
+        udp = None
+        try:
+            if self.udp_port is not None:
+                udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                udp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                udp.bind((self.ip, self.udp_port))
+            tcp = _LanTCPServer((self.ip, self.tcp_port), self)
+        except OSError:
+            if udp is not None:
+                udp.close()
+            raise
+        self._udp, self._tcp = udp, tcp
+        if udp is not None:
+            threading.Thread(target=self._serve_udp, args=(udp,), daemon=True).start()
+        threading.Thread(target=tcp.serve_forever, daemon=True).start()
+
+    def stop(self) -> None:
+        if self._tcp is None:
+            return
+        self._tcp.shutdown()
+        self._tcp.server_close()
+        if self._udp is not None:
+            self._udp.close()
+        self._udp = self._tcp = None
+
+    # ── Discovery ─────────────────────────────────────────────────────────────
+
+    def discovery_reply(self) -> bytes:
+        device = self.device
+        return lan_packet(
+            LAN_DISCOVER_REPLY,
+            _lan_lv(device.did.encode("ascii"))
+            + _lan_lv(device.lan_mac)
+            + _lan_lv(device.lan_firmware.encode("ascii"))
+            + _lan_lv(device.product_key.encode("ascii")),
+        )
+
+    def _serve_udp(self, udp: socket.socket) -> None:
+        while True:
+            try:
+                data, peer = udp.recvfrom(2048)
+                try:
+                    found = lan_split(data)
+                except ValueError:
+                    continue
+                if found is None or found[0] != LAN_DISCOVER:
+                    continue
+                log.info("LAN    [%s] discovered by %s", self.device.alias, peer[0])
+                udp.sendto(self.discovery_reply(), peer)
+            except OSError:
+                return  # closed by stop()
+
+    # ── Sessions ──────────────────────────────────────────────────────────────
+
+    def _send(self, client: socket.socket, packet: bytes) -> None:
+        with self._send_lock:
+            try:
+                client.sendall(packet)
+            except OSError:
+                self._clients.discard(client)
+
+    def forget(self, client: socket.socket) -> None:
+        self._clients.discard(client)
+
+    def report(self) -> None:
+        """Send the current status to every logged-in client."""
+        packet = lan_packet(
+            LAN_STATUS_REPLY, bytes([LAN_ACTION_REPORT]) + self.device.lan_status()
+        )
+        for client in list(self._clients):
+            self._send(client, packet)
+
+    def answer(
+        self,
+        client: socket.socket,
+        peer: str,
+        cmd: int,
+        payload: bytes,
+        logged_in: bool,
+    ) -> bool:
+        """Reply to one packet of a client; return whether it is logged in."""
+        device = self.device
+        if cmd == LAN_PASSCODE:
+            self._send(
+                client, lan_packet(LAN_PASSCODE_REPLY, _lan_lv(device.lan_passcode))
+            )
+        elif cmd == LAN_LOGIN:
+            logged_in = payload == _lan_lv(device.lan_passcode)
+            reply = lan_packet(LAN_LOGIN_REPLY, b"\x00" if logged_in else b"\x01")
+            if logged_in and self.chatty:
+                reply += reply + lan_packet(LAN_NOTICE, b"\x01")
+            if logged_in:
+                self._clients.add(client)
+            self._send(client, reply)
+            log.info(
+                "LAN    [%s] login from %s %s",
+                device.alias,
+                peer,
+                "ok" if logged_in else "REFUSED (wrong passcode)",
+            )
+        elif cmd == LAN_PING:
+            self._send(client, lan_packet(LAN_PONG))
+        elif not logged_in:
+            log.warning(
+                "LAN    [%s] command 0x%04x from %s before login — ignored",
+                device.alias,
+                cmd,
+                peer,
+            )
+        elif cmd == LAN_MODULE_INFO:
+            self._send(
+                client, lan_packet(LAN_MODULE_INFO_REPLY, device.lan_module_info())
+            )
+        elif cmd == LAN_STATUS:
+            self._exchange(client, peer, LAN_STATUS_REPLY, b"", payload)
+        elif cmd == LAN_STATUS_SN and len(payload) >= 4:
+            self._exchange(client, peer, LAN_STATUS_SN_REPLY, payload[:4], payload[4:])
+        else:
+            log.warning(
+                "LAN    [%s] unknown command 0x%04x from %s — ignored",
+                device.alias,
+                cmd,
+                peer,
+            )
+        return logged_in
+
+    def _exchange(
+        self, client: socket.socket, peer: str, reply: int, sn: bytes, body: bytes
+    ) -> None:
+        """One status exchange: *sn* is empty for the unnumbered commands."""
+        device = self.device
+        layout = device.layout
+        assert layout is not None
+        action = body[:1]
+        if action == bytes([LAN_ACTION_READ]):
+            self._send(
+                client,
+                lan_packet(
+                    reply, sn + bytes([LAN_ACTION_READ_REPLY]) + device.lan_status()
+                ),
+            )
+            return
+        if action != bytes([LAN_ACTION_WRITE]):
+            log.warning(
+                "LAN    [%s] unknown action %s from %s — ignored",
+                device.alias,
+                action.hex() or "(none)",
+                peer,
+            )
+            return
+        flags = body[1 : 1 + layout.flag_bytes]
+        try:
+            changes = layout.decode_write(flags, body[1 + layout.flag_bytes :])
+        except ValueError as exc:
+            log.warning("LAN    [%s] %s from %s — ignored", device.alias, exc, peer)
+            return
+        log.info("LAN    [%s] write from %s", device.alias, peer)
+        if sn:
+            # The write is acknowledged first, then the new status is reported.
+            self._send(client, lan_packet(reply, sn, flag=1 if self.chatty else 0))
+        device.update_attrs(changes)
+
+
 # ── IP management ─────────────────────────────────────────────────────────────
 
 
@@ -950,20 +1247,24 @@ def detect_default_interface() -> str:
     return "eth0"
 
 
-def ensure_virtual_ip(ip: str, interface: str) -> None:
-    """Add a virtual IP alias on *interface* if not already present."""
+def ensure_virtual_ip(ip: str, interface: str) -> bool:
+    """Add a virtual IP alias on *interface* if not already present.
+
+    Returns True when the address was added, False when it was already there.
+    """
     result = subprocess.run(
         ["ip", "addr", "show", "dev", interface],
         capture_output=True,
         text=True,
         check=False,
     )
-    if f"inet {ip}" in result.stdout:
+    if re.search(rf"inet {re.escape(ip)}[/ ]", result.stdout):
         log.info("Virtual IP %s already present on %s", ip, interface)
-        return
+        return False
     log.info("Adding virtual IP %s/24 on %s…", ip, interface)
     subprocess.run(["ip", "addr", "add", f"{ip}/24", "dev", interface], check=True)
     time.sleep(1)
+    return True
 
 
 def remove_virtual_ip(ip: str, interface: str) -> None:
@@ -1018,31 +1319,60 @@ def main() -> None:
     # Build simulator state
     state = SimulatorState(config)
 
-    log.info("")
-    log.info("═══════════════════════════════════════════════════")
-    log.info("  Gizwits Simulator")
-    log.info("  Listening on  http://%s:%d", virtual_ip, port)
-    if virtual_ip != "127.0.0.1":
-        log.info("  Interface: %s", interface)
-    log.info("  Username: %s  |  Password: %s", state.username, state.password)
-    log.info("  Devices: %d registered", len(state.devices))
-    for dev in state.devices.values():
-        log.info("    • %s  (did=%s  pk=%s…)", dev.alias, dev.did, dev.product_key[:8])
-    log.info("═══════════════════════════════════════════════════")
-    log.info("")
-    log.info("Tip: To point the integration at this simulator, add to")
-    log.info("     your HA configuration.yaml or patch const.py URLs.")
-    log.info("")
-
-    server = GizwitsServer((virtual_ip, port), state)
-
+    lan_pumps: list[LanPump] = []
+    lan_added: list[str] = []
     try:
-        log.info("Press Ctrl-C to stop")
-        server.serve_forever()
-    except KeyboardInterrupt:
-        log.info("Shutting down…")
-        server.shutdown()
+        # Local network side: one address per device that asked for one.
+        for dev in state.devices.values():
+            if dev.lan_ip is None:
+                continue
+            if not dev.lan_ip.startswith("127.") and ensure_virtual_ip(
+                dev.lan_ip, interface
+            ):
+                lan_added.append(dev.lan_ip)
+            pump = LanPump(dev, dev.lan_ip)
+            pump.start()
+            lan_pumps.append(pump)
+
+        log.info("")
+        log.info("═══════════════════════════════════════════════════")
+        log.info("  Gizwits Simulator")
+        log.info("  Listening on  http://%s:%d", virtual_ip, port)
+        if virtual_ip != "127.0.0.1":
+            log.info("  Interface: %s", interface)
+        log.info("  Username: %s  |  Password: %s", state.username, state.password)
+        log.info("  Devices: %d registered", len(state.devices))
+        for dev in state.devices.values():
+            log.info(
+                "    • %s  (did=%s  pk=%s…)%s",
+                dev.alias,
+                dev.did,
+                dev.product_key[:8],
+                (f"  local: {dev.lan_ip}" + ("" if dev.lan_udp else " (no discovery)"))
+                if dev.lan_ip
+                else "",
+            )
+        log.info("═══════════════════════════════════════════════════")
+        log.info("")
+        log.info("Tip: To point the integration at this simulator, add to")
+        log.info("     your HA configuration.yaml or patch const.py URLs.")
+        if lan_pumps:
+            log.info("     Local side: give the addresses above in the options")
+            log.info('     of the integration ("Pump addresses on the local network").')
+        log.info("")
+
+        server = GizwitsServer((virtual_ip, port), state)
+        try:
+            log.info("Press Ctrl-C to stop")
+            server.serve_forever()
+        except KeyboardInterrupt:
+            log.info("Shutting down…")
+            server.shutdown()
     finally:
+        for pump in lan_pumps:
+            pump.stop()
+        for ip in lan_added:
+            remove_virtual_ip(ip, interface)
         if virtual_ip != "127.0.0.1":
             remove_virtual_ip(virtual_ip, interface)
         log.info("Bye!")

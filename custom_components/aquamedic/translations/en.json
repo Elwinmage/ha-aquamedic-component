@@ -2,6 +2,14 @@
   "config": {
     "step": {
       "user": {
+        "title": "Aqua Medic",
+        "description": "How do you want to reach your pumps?",
+        "menu_options": {
+          "cloud": "With my Aqua Medic account",
+          "local": "Local network only, without an account"
+        }
+      },
+      "cloud": {
         "title": "Aqua Medic — Sign in",
         "description": "Enter your Aqua Medic app credentials (Gizwits account).",
         "data": {
@@ -12,6 +20,18 @@
         },
         "data_description": {
           "region": "Select the server for your region. Choose « Simulator » for local testing.",
+          "scan_interval": "How often the device state is polled (5–300 s)."
+        }
+      },
+      "local": {
+        "title": "Aqua Medic — Local network",
+        "description": "Enter the address of each pump on your network. No account is needed: the pumps are read and controlled directly, and nothing goes through the cloud. Give each pump a fixed address first (a DHCP reservation in your router). Do not add a pump that is already set up through your account.",
+        "data": {
+          "local_hosts": "Pump addresses",
+          "scan_interval": "Refresh interval (seconds)"
+        },
+        "data_description": {
+          "local_hosts": "IP address of each pump, separated by commas.",
           "scan_interval": "How often the device state is polled (5–300 s)."
         }
       },
@@ -49,7 +69,12 @@
     "error": {
       "invalid_auth": "Invalid credentials. Check your e-mail and password.",
       "cannot_connect": "Cannot reach the Gizwits server. Check your network.",
-      "unknown": "An unexpected error occurred."
+      "unknown": "An unexpected error occurred.",
+      "invalid_host": "Invalid address. Use IP addresses or host names separated by commas.",
+      "no_host": "Enter at least one address.",
+      "cannot_identify": "No pump answered at {hosts}. Check the address, and that the pump is powered and on the same network.",
+      "unsupported_pump": "The pump at {hosts} is a model this integration cannot read locally yet. Please open an issue.",
+      "already_configured_device": "The pump at {hosts} is already set up in Home Assistant."
     },
     "abort": {
       "already_configured": "This account is already configured.",

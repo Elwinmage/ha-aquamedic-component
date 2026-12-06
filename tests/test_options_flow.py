@@ -14,7 +14,10 @@ from custom_components.aquamedic.config_flow import (
     AquaMedicConfigFlow,
 )
 from custom_components.aquamedic.const import (
+    CONF_LOCAL_DEVICES,
+    CONF_LOCAL_HOSTS,
     CONF_SCAN_INTERVAL,
+    DC_RUNNER_SERIES_PRODUCT_KEY,
     DOMAIN,
 )
 from tests.conftest import MOCK_CONFIG_ENTRY_DATA
@@ -192,3 +195,36 @@ async def test_options_flow_refuses_an_invalid_address(hass, entry_with_flow):
     assert result["type"] == FlowResultType.FORM
     assert result["errors"] == {CONF_LOCAL_HOSTS: "invalid_host"}
     assert CONF_LOCAL_HOSTS not in entry_with_flow.data
+
+
+# ── Entry set up without an account ───────────────────────────────────────────
+
+LOCAL_DEVICE = {
+    "host": "10.0.0.5",
+    "did": "runner-did",
+    "product_key": DC_RUNNER_SERIES_PRODUCT_KEY,
+    "name": "DC Runner 032A44",
+    "mac": "aa:bb:cc:03:2a:44",
+}
+
+
+async def test_options_of_a_local_entry_only_hold_the_interval(hass, entry_with_flow):
+    """Its addresses are what the entry is made of: they are reconfigured."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_LOCAL_DEVICES: [LOCAL_DEVICE], CONF_SCAN_INTERVAL: 30},
+    )
+    entry.add_to_hass(hass)
+    with patch(
+        "homeassistant.config_entries.ConfigEntries.async_schedule_reload"
+    ) as reload:
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        assert result["type"] == FlowResultType.FORM
+        assert {str(k) for k in result["data_schema"].schema} == {CONF_SCAN_INTERVAL}
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {CONF_SCAN_INTERVAL: 10}
+        )
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert entry.data == {CONF_LOCAL_DEVICES: [LOCAL_DEVICE], CONF_SCAN_INTERVAL: 10}
+    assert CONF_LOCAL_HOSTS not in entry.data
+    reload.assert_called_once_with(entry.entry_id)

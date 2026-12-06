@@ -121,7 +121,7 @@ Wordt uw apparaat niet ondersteund? Neem contact met mij op.
 | Aqua Medic DC Runner-serie — skimmerpomp | <img alt="skimmer" src="../img/skimmer.png" width="200" /> | `DC_Runner` | `00276aa006684c05805c297f60058c3d` | ✅ |
 | Aqua Medic DC Runner (oud / vermoedelijk) | | `DC_Runner` | `8879684725d14066922374e50889f893` | 🧪 |
 | Aqua Medic Reefdoser EVO 5 (doseerpomp met 5 kanalen) | <img alt="Reefdoser EVO 5" src="../img/reefdoser_evo5.png" width="200" /> | `Reef_Doser5` | `0c50e51476964bc18bf8efd9a7b5fc87` | ✅ |
-| Aqua Medic Reefdoser EVO 3 (doseerpomp met 3 kanalen) | <img alt="Reefdoser EVO 3" src="../img/reefdoser_evo3.png" width="200" /> | — | — | ✅ |
+| Aqua Medic Reefdoser EVO 3 (doseerpomp met 3 kanalen) | <img alt="Reefdoser EVO 3" src="../img/reefdoser_evo3.png" width="200" /> | `Reef_Doser3` | `87c15434fa4b4f18a83e79e8890f2843` | ✅ |
 
 > De **opvoerpomp** en de **skimmerpomp** van de DC Runner delen dezelfde firmware en dezelfde Gizwits-product key. Ze bieden een identieke set datapoints (gecontroleerd aan de hand van twee onafhankelijke opnames van echte apparaten) en worden door hetzelfde codepad afgehandeld — de twee rijen hierboven zijn hetzelfde apparaat met een andere pompkop. In Home Assistant verschijnen ze allebei als model *DC Runner*; gebruik de alias van het apparaat om te zien welke pomp welke is.
 >
@@ -308,7 +308,7 @@ data:
 | **Kanaal 1–5 dosering** | Handmatig laten lopen van een kanaal |
 | **Kanaal 1–5 schema** | Zet het doseerprogramma van een kanaal aan of uit (configuratie) |
 | **Kalibratie** / **Kalibratiekanaal** / **Kalibratiehoeveelheid** | Kalibratiemodus, kanaal dat gekalibreerd wordt (1–5) en hoeveelheid (10–100) (configuratie) |
-| **Kanaal 1–5 interval** | `IntervalT<n>` (0–30). De eenheid is niet gedocumenteerd, er wordt er dus geen getoond (configuratie) |
+| **Kanaal 1–5 interval** | Overgeslagen dagen tussen twee doseerdagen (0–30): `0` doseert elke dag, `1` om de dag (configuratie) |
 | **Kanaal 1–5 doseerprogramma** | Sensor: gedoseerd volume per dag, in ml. Het programma staat in het attribuut `schedule` |
 | **Kalibratietijd** | Kalibratietijd die de pomp meldt, in seconden (diagnose) |
 | **Open circuit** / **UART communication fault** | Waarschuwingen (diagnose) |
@@ -341,7 +341,7 @@ data:
 - Twee doseringen kunnen niet op dezelfde minuut vallen, en de hoeveelheid is een heel aantal ml (1–65535).
 - Er wordt niets verstuurd als de pomp de gevraagde tabel al bevat.
 
-> De integratie praat alleen met de Gizwits-cloud. De pomp antwoordt ook op het lokale netwerk (UDP 12414 voor detectie, TCP 12416), maar lokale toegang is nog niet geïmplementeerd. De cloud kan de pomp als offline melden terwijl ze lokaal bereikbaar is; de entiteiten blijven dan niet beschikbaar.
+> De pomp antwoordt ook op het lokale netwerk (zie **Toegang via het lokale netwerk** verderop): de EVO 3 en de EVO 5 worden lokaal uitgelezen en bediend (aan/uit, handmatig laten lopen, interval en doseerprogramma van elk kanaal). Deze bedieningen zijn alleen op een echte EVO 3 gecontroleerd.
 
 ---
 
@@ -389,6 +389,8 @@ De taken verschijnen ook in de onderhoudsweergave van [ha-reef-card](https://git
 
 Ga naar **Instellingen → Apparaten en diensten → Integratie toevoegen → Aqua Medic**.
 
+Kies daarna **Met mijn Aqua Medic-account** (de velden hieronder) of **Alleen lokaal netwerk, zonder account** (zie **Alleen lokaal netwerk** verderop).
+
 | Veld | Beschrijving |
 |---|---|
 | **E-mail** | Het e-mailadres van uw account in de Aqua Medic-app |
@@ -402,16 +404,32 @@ Na de installatie kunt u de opties (verversingsinterval) wijzigen via **Instelli
 
 ### Toegang via het lokale netwerk (optioneel)
 
-De pompen antwoorden ook op uw lokale netwerk. Zodra u hun adres opgeeft, gaan de metingen en de belangrijkste bedieningen rechtstreeks naar de pomp in plaats van via de cloud: sneller, en ze blijven werken als de cloud traag of onbereikbaar is. Uw Aqua Medic-account blijft nodig: het levert de lijst van uw pompen en dient als terugval.
+De pompen antwoorden ook op uw lokale netwerk. Zodra u hun adres opgeeft, gaan de metingen en de belangrijkste bedieningen rechtstreeks naar de pomp in plaats van via de cloud: sneller, en ze blijven werken als de cloud traag of onbereikbaar is. Uw Aqua Medic-account blijft nodig: het levert de lijst van uw pompen en dient als terugval. Helemaal zonder account kan ook: zie **Alleen lokaal netwerk** verderop.
 
 1. Geef elke pomp een vast adres (een DHCP-reservering in uw router).
 2. Ga naar **Instellingen → Apparaten en diensten → Aqua Medic → Configureren** en vul bij **Adressen van de pompen op het lokale netwerk** het IP-adres van elke pomp in, gescheiden door komma's.
 
-- Bedieningen die lokaal naar de EcoDrift / SmartDrift gaan: aan/uit, puls en getij, voeren, timer aan/uit, golfmodus, koppeling, debiet, frequentie en voederduur. Al het andere (tijdvakken, dosering) gaat nog via de cloud.
-- Andere pompen worden ook lokaal uitgelezen, maar hun bedieningen blijven via de cloud lopen.
+- Bedieningen die lokaal naar de EcoDrift / SmartDrift gaan: aan/uit, puls en getij, voeren, timer aan/uit, golfmodus, koppeling, debiet, frequentie en voederduur.
+- Bedieningen die lokaal naar de DC Runner gaan (opvoerpomp en skimmerpomp): aan/uit en snelheid.
+- Bedieningen die lokaal naar de Reefdoser EVO 3 en EVO 5 gaan: aan/uit, en verder handmatig laten lopen, interval en doseerprogramma van elk kanaal.
+- Al het andere gaat nog via de cloud: tijdvakken, de overige bedieningen van de DC Runner, kalibratie en schemaschakelaars van de Reefdoser. Deze waarden worden wel lokaal uitgelezen.
 - Een pomp die lokaal niet antwoordt, wordt opnieuw via de cloud uitgelezen, en de integratie keert terug naar het lokale netwerk zodra ze antwoordt.
 - Een pomp die lokaal wordt uitgelezen, wordt als online getoond, ook als de cloud ze als offline meldt.
-- Getest op een SmartDrift 11.1.
+- Getest op een SmartDrift 11.1. De bedieningen van de DC Runner 2.3 en de Reefdoser EVO 3 zijn die welke het project [Aqua-Medic-Local](https://github.com/helmarw/Aqua-Medic-Local) op echte pompen heeft gecontroleerd. De EVO 5 krijgt de bedieningen van de EVO 3, niet gecontroleerd op een echte EVO 5: een schrijfactie die de pomp niet bevestigt, wordt opnieuw via de cloud verstuurd.
+
+### Alleen lokaal netwerk (zonder account)
+
+Een pomp kan ook zonder enig Aqua Medic-account worden ingesteld, bijvoorbeeld een pomp die niet aan de app toe te voegen is. Home Assistant praat er dan alleen op uw netwerk mee: niets gaat via de cloud.
+
+1. Geef elke pomp een vast adres (een DHCP-reservering in uw router).
+2. Voeg de integratie toe, kies **Alleen lokaal netwerk, zonder account** en vul het adres van elke pomp in, gescheiden door komma's.
+
+- Pompen die zo ingesteld kunnen worden: EcoDrift / SmartDrift, DC Runner (opvoerpomp en skimmerpomp), Reefdoser EVO 3 en EVO 5. De beschrijving van hun datapunten wordt met de integratie meegeleverd.
+- Alle bedieningen gaan naar de pomp, ook die welke de lijst hierboven aan de cloud overlaat (tijdvakken, kalibratie…) en die niet op echte pompen zijn gecontroleerd. Een bediening die de pomp niet bevestigt, wordt als fout gemeld.
+- Een pomp laat weten wat ze is via de Gizwits-detectie (UDP 12414) of, als die uitblijft, via haar module-informatie (TCP 12416). Ze krijgt de naam van haar model gevolgd door het einde van haar MAC-adres (door haar adres als de detectie niet antwoordt): geef haar een andere naam in Home Assistant.
+- Een pomp die niet antwoordt, wordt als niet beschikbaar getoond en komt vanzelf terug.
+- Gebruik **⋮ → Opnieuw configureren** op het item om een pomp toe te voegen, te verwijderen of te verplaatsen; onder **Configureren** staat het verversingsinterval.
+- Stel zo geen pomp in die al met uw account meekomt: vul haar adres liever in bij de opties van het accountitem (zie hierboven). Een item met account en een lokaal item kunnen naast elkaar bestaan voor verschillende pompen.
 
 ---
 
@@ -419,7 +437,7 @@ De pompen antwoorden ook op uw lokale netwerk. Zodra u hun adres opgeeft, gaan d
 
 ### Lokale simulator
 
-Met een Gizwits-cloudsimulator (`scripts/gizwits_simulator.py`) kunt u de integratie testen zonder echte hardware of cloudtoegang. Hij wordt ingesteld via `scripts/gizwits_sim_config.json`:
+Met een Gizwits-simulator (`scripts/gizwits_simulator.py`) kunt u de integratie testen zonder echte hardware of cloudtoegang: hij speelt de cloud-API en, op verzoek, de pompen op het lokale netwerk. Hij wordt ingesteld via `scripts/gizwits_sim_config.json`:
 
 | Sleutel | Beschrijving |
 |---|---|
@@ -427,9 +445,12 @@ Met een Gizwits-cloudsimulator (`scripts/gizwits_simulator.py`) kunt u de integr
 | `virtual_ip` | IP-adres waaraan de simulator zich bindt (`127.0.0.1` slaat het opzetten van het virtuele IP over) |
 | `interface` | Netwerkinterface voor het virtuele IP (optioneel; indien weggelaten wordt de interface van de standaardroute automatisch gedetecteerd, met `eth0` als terugval; te overschrijven met `-i/--interface`) |
 | `port` | Luisterpoort (standaard `8080`) |
-| `devices` | Lijst van `{ "type": ..., "count": N }`; beschikbare types: `smartdrift`, `dc_runner` (oude vermoedelijke variant), `dc_runner_return` (opvoerpomp van de DC Runner-serie), `dc_skimmer` (skimmerpomp van de DC Runner-serie — dezelfde firmware als `dc_runner_return`), `reefdoser` (doseerpomp Reefdoser EVO 5, schema uit een echte opname), `reefdoser3` (Reefdoser EVO 3, **veronderstelde** variant met 3 kanalen en een verzonnen product key, om de detectie van het aantal kanalen te testen) |
+| `devices` | Lijst van `{ "type": ..., "count": N }`; beschikbare types: `smartdrift`, `dc_runner` (oude vermoedelijke variant), `dc_runner_return` (opvoerpomp van de DC Runner-serie), `dc_skimmer` (skimmerpomp van de DC Runner-serie — dezelfde firmware als `dc_runner_return`), `reefdoser` (doseerpomp Reefdoser EVO 5), `reefdoser3` (Reefdoser EVO 3, echte product key en datapunten), `reefdoser1` (Reefdoser EVO 1, **veronderstelde** variant met 1 kanaal en een verzonnen product key, om de detectie van het aantal kanalen te testen). Behalve voor `dc_runner` worden de datapuntdocumenten van de echte pompen geserveerd (`scripts/devices_datapoints/`) |
+| `lan_ips` | Optioneel, in een `devices`-item: één adres per apparaat van het item, in volgorde. Het apparaat antwoordt dan ook op het lokale netwerk zoals een echte pomp (UDP 12414, TCP 12416). Elk adres wordt aan de interface toegevoegd en bij het afsluiten verwijderd: kies vrije adressen (adressen in `127.0.0.0/8` vragen geen instelling). Met `"lan_udp": false` ernaast negeren de apparaten van het item de detectie en laten ze alleen via hun module-informatie weten wat ze zijn |
 
 Start hem met `sudo python3 scripts/gizwits_simulator.py` (root is nodig om het virtuele IP toe te voegen).
+
+Om de lokale modus te testen vult u de `lan_ips`-adressen in bij **Adressen van de pompen op het lokale netwerk** (opties van de integratie) of voegt u, zonder enig account, de integratie toe met **Alleen lokaal netwerk, zonder account** (het vlagbestand van de simulator is daarvoor niet nodig). Beide kanten delen één toestand: een wijziging via de cloud is lokaal zichtbaar, en omgekeerd. De oude `dc_runner` heeft geen lokale kant.
 
 Om de regio **Simulator** in de configuratiestroom te laten verschijnen, maakt u het lokale vlagbestand aan (door git genegeerd, commit het nooit):
 

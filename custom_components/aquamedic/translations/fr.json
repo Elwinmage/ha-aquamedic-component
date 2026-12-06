@@ -2,6 +2,14 @@
   "config": {
     "step": {
       "user": {
+        "title": "Aqua Medic",
+        "description": "Comment voulez-vous joindre vos pompes ?",
+        "menu_options": {
+          "cloud": "Avec mon compte Aqua Medic",
+          "local": "Réseau local uniquement, sans compte"
+        }
+      },
+      "cloud": {
         "title": "Aqua Medic — Connexion",
         "description": "Entrez vos identifiants de l'application Aqua Medic (compte Gizwits).",
         "data": {
@@ -12,6 +20,18 @@
         },
         "data_description": {
           "region": "Pour la France et l'Europe, sélectionnez « Europe ». Choisissez « Simulateur » pour les tests locaux.",
+          "scan_interval": "Fréquence de mise à jour de l'état des appareils (5–300 s)."
+        }
+      },
+      "local": {
+        "title": "Aqua Medic — Réseau local",
+        "description": "Indiquez l'adresse de chaque pompe sur votre réseau. Aucun compte n'est nécessaire : les pompes sont lues et commandées directement, rien ne passe par le cloud. Donnez d'abord à chaque pompe une adresse fixe (une réservation DHCP dans votre box ou routeur). N'ajoutez pas une pompe déjà configurée via votre compte.",
+        "data": {
+          "local_hosts": "Adresses des pompes",
+          "scan_interval": "Intervalle de rafraîchissement (secondes)"
+        },
+        "data_description": {
+          "local_hosts": "Adresse IP de chaque pompe, séparées par des virgules.",
           "scan_interval": "Fréquence de mise à jour de l'état des appareils (5–300 s)."
         }
       },
@@ -49,7 +69,12 @@
     "error": {
       "invalid_auth": "Identifiants incorrects. Vérifiez votre e-mail et mot de passe.",
       "cannot_connect": "Impossible de contacter le serveur Gizwits. Vérifiez votre connexion.",
-      "unknown": "Une erreur inattendue s'est produite."
+      "unknown": "Une erreur inattendue s'est produite.",
+      "invalid_host": "Adresse invalide. Utilisez des adresses IP ou des noms d'hôte séparés par des virgules.",
+      "no_host": "Indiquez au moins une adresse.",
+      "cannot_identify": "Aucune pompe n'a répondu à {hosts}. Vérifiez l'adresse, et que la pompe est sous tension et sur le même réseau.",
+      "unsupported_pump": "La pompe à {hosts} est un modèle que cette intégration ne sait pas encore lire en local. Merci d'ouvrir un ticket.",
+      "already_configured_device": "La pompe à {hosts} est déjà configurée dans Home Assistant."
     },
     "abort": {
       "already_configured": "Ce compte est déjà configuré.",

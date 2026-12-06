@@ -2,12 +2,39 @@
   "config": {
     "step": {
       "user": {
+        "title": "Aqua Medic",
+        "description": "Jak chcesz łączyć się z pompami?",
+        "menu_options": {
+          "cloud": "Przez moje konto Aqua Medic",
+          "local": "Tylko sieć lokalna, bez konta"
+        }
+      },
+      "cloud": {
         "title": "Aquamedic",
         "data": {}
+      },
+      "local": {
+        "title": "Aqua Medic — Sieć lokalna",
+        "description": "Podaj adres każdej pompy w swojej sieci. Konto nie jest potrzebne: pompy są odczytywane i sterowane bezpośrednio, nic nie przechodzi przez chmurę. Najpierw nadaj każdej pompie stały adres (rezerwacja DHCP w routerze). Nie dodawaj pompy skonfigurowanej już przez konto.",
+        "data": {
+          "local_hosts": "Adresy pomp",
+          "scan_interval": "Interwał odświeżania (sekundy)"
+        },
+        "data_description": {
+          "local_hosts": "Adres IP każdej pompy, oddzielone przecinkami.",
+          "scan_interval": "Jak często odpytywany jest stan urządzeń (5–300 s)."
+        }
       }
     },
     "abort": {
       "not_implemented": "Not implemented yet."
+    },
+    "error": {
+      "invalid_host": "Nieprawidłowy adres. Użyj adresów IP lub nazw hostów oddzielonych przecinkami.",
+      "no_host": "Podaj co najmniej jeden adres.",
+      "cannot_identify": "Żadna pompa nie odpowiedziała pod adresem {hosts}. Sprawdź adres oraz czy pompa jest włączona i w tej samej sieci.",
+      "unsupported_pump": "Pompa pod adresem {hosts} to model, którego ta integracja nie potrafi jeszcze odczytywać lokalnie. Prosimy o zgłoszenie.",
+      "already_configured_device": "Pompa pod adresem {hosts} jest już skonfigurowana w Home Assistant."
     }
   },
   "options": {

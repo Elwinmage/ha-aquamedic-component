@@ -120,7 +120,7 @@ O seu dispositivo não é suportado? Entre em contato comigo.
 | Aqua Medic DC Runner x.1 / x.2 / x.3 (bomba de retorno) | <img width="368" height="441" alt="image" src="https://github.com/user-attachments/assets/99d5e986-a100-41b9-94dd-30b38d9b3661" /> | `DC_Runner` | `8879684725d14066922374e50889f893` | 🧪 |
 | Aqua Medic DC Runner (bomba de escumador) | <img alt="escumador" src="doc/img/skimmer.png" width="200" /> | `DC_Runner` | `00276aa006684c05805c297f60058c3d` | ✅ |
 | Aqua Medic Reefdoser EVO 5 (bomba dosadora de 5 canais) | <img alt="Reefdoser EVO 5" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo5.png" width="200" /> | `Reef_Doser5` | `0c50e51476964bc18bf8efd9a7b5fc87` | ✅ |
-| Aqua Medic Reefdoser EVO 3 (bomba dosadora de 3 canais) | <img alt="Reefdoser EVO 3" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo3.png" width="200" /> | — | — | ✅ |
+| Aqua Medic Reefdoser EVO 3 (bomba dosadora de 3 canais) | <img alt="Reefdoser EVO 3" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo3.png" width="200" /> | `Reef_Doser3` | `87c15434fa4b4f18a83e79e8890f2843` | ✅ |
 
 Todos estes dispositivos utilizam a plataforma IoT Gizwits (o mesmo backend que a aplicação oficial Aqua Medic). O suporte a dispositivos adicionais podrá ser adicionado em versões futuras.
 
@@ -315,7 +315,7 @@ data:
 | **Dosagem canal 1–5** | Execução manual de um canal |
 | **Programação canal 1–5** | Ativa ou desativa o programa de dosagem de um canal (configuração) |
 | **Calibração** / **Canal de calibração** / **Quantidade de calibração** | Modo de calibração, canal calibrado (1–5) e quantidade (10–100) (configuração) |
-| **Intervalo canal 1–5** | `IntervalT<n>` (0–30). A unidade não está documentada, por isso não é mostrada nenhuma (configuração) |
+| **Intervalo canal 1–5** | Dias saltados entre dois dias de dosagem (0–30): `0` doseia todos os dias, `1` dia sim, dia não (configuração) |
 | **Programa de dosagem canal 1–5** | Sensor: volume dosado por dia, em ml. O programa está no atributo `schedule` |
 | **Tempo de calibração** | Tempo de calibração indicado pela bomba, em segundos (diagnóstico) |
 | **Circuito aberto** / **Falha de comunicação UART** | Alertas (diagnóstico) |
@@ -348,7 +348,7 @@ data:
 - Duas doses não podem coincidir no mesmo minuto e a quantidade é um número inteiro de ml (1–65535).
 - Nada é enviado se a bomba já contiver a tabela pedida.
 
-> A integração só comunica com a cloud Gizwits. A bomba também responde na rede local (descoberta UDP 12414, TCP 12416), mas o acesso local ainda não está implementado. A cloud pode indicar a bomba como offline apesar de estar acessível localmente; as entidades ficam então indisponíveis.
+> A bomba também responde na rede local (ver **Acesso pela rede local** mais abaixo): a EVO 3 e a EVO 5 são lidas e comandadas localmente (ligar/desligar, execução manual, intervalo e programa de dosagem de cada canal). Estes comandos só foram verificados numa EVO 3 real.
 
 ---
 
@@ -396,6 +396,8 @@ As tarefas aparecem também na vista de manutenção do [ha-reef-card](https://g
 
 Ir a **Definições → Dispositivos e serviços → Adicionar integração → Aqua Medic**.
 
+Escolha depois **Com a minha conta Aqua Medic** (os campos abaixo) ou **Apenas rede local, sem conta** (ver **Apenas rede local** mais abaixo).
+
 | Campo | Descrição |
 |---|---|
 | **E-mail** | Endereço de e-mail da conta Aqua Medic |
@@ -409,16 +411,32 @@ Após a configuração, o intervalo pode ser alterado em **Definições → Disp
 
 ### Acesso pela rede local (opcional)
 
-As bombas também respondem na sua rede local. Depois de indicar o endereço, as leituras e os comandos principais vão diretamente à bomba em vez de passarem pela nuvem: mais rápido, e continua a funcionar quando a nuvem está lenta ou em baixo. A conta Aqua Medic continua a ser necessária: lista as suas bombas e serve de alternativa.
+As bombas também respondem na sua rede local. Depois de indicar o endereço, as leituras e os comandos principais vão diretamente à bomba em vez de passarem pela nuvem: mais rápido, e continua a funcionar quando a nuvem está lenta ou em baixo. A conta Aqua Medic continua a ser necessária: lista as suas bombas e serve de alternativa. Para dispensar por completo a conta, ver **Apenas rede local** mais abaixo.
 
 1. Atribua a cada bomba um endereço fixo (uma reserva DHCP no router).
 2. Vá a **Definições → Dispositivos e serviços → Aqua Medic → Configurar** e preencha **Endereços das bombas na rede local** com o endereço IP de cada bomba, separados por vírgulas.
 
-- Comandos enviados localmente nas EcoDrift / SmartDrift: ligar, pulso e maré, alimentação, programa ligado/desligado, modo de onda, ligação, caudal, frequência e duração da alimentação. Tudo o resto (períodos, dosagem) continua a passar pela nuvem.
-- As outras bombas também são lidas localmente, mas os seus comandos ficam na nuvem.
+- Comandos enviados localmente nas EcoDrift / SmartDrift: ligar, pulso e maré, alimentação, programa ligado/desligado, modo de onda, ligação, caudal, frequência e duração da alimentação.
+- Comandos enviados localmente nas DC Runner (bomba de retorno e bomba do escumador): ligar/desligar e velocidade.
+- Comandos enviados localmente nas Reefdoser EVO 3 e EVO 5: ligar/desligar e ainda a execução manual, o intervalo e o programa de dosagem de cada canal.
+- Tudo o resto continua a passar pela nuvem: períodos, os outros comandos das DC Runner, a calibração e os interruptores de programação das Reefdoser. Estes valores são lidos localmente mesmo assim.
 - Uma bomba que não responde localmente volta a ser lida pela nuvem, e a integração regressa à rede local assim que ela responder.
 - Uma bomba lida localmente é mostrada online mesmo que a nuvem a dê como offline.
-- Testado numa SmartDrift 11.1.
+- Testado numa SmartDrift 11.1. Os comandos da DC Runner 2.3 e da Reefdoser EVO 3 são os que o projeto [Aqua-Medic-Local](https://github.com/helmarw/Aqua-Medic-Local) verificou em bombas reais. A EVO 5 recebe os comandos da EVO 3, não verificados numa EVO 5 real: uma escrita que a bomba não confirma é reenviada pela nuvem.
+
+### Apenas rede local (sem conta)
+
+Uma bomba também pode ser configurada sem qualquer conta Aqua Medic — por exemplo, uma que não se consegue adicionar à aplicação. O Home Assistant fala então com ela apenas na sua rede: nada passa pela nuvem.
+
+1. Atribua a cada bomba um endereço fixo (uma reserva DHCP no router).
+2. Adicione a integração, escolha **Apenas rede local, sem conta** e indique o endereço de cada bomba, separados por vírgulas.
+
+- Bombas que podem ser configuradas assim: EcoDrift / SmartDrift, DC Runner (bomba de retorno e bomba do escumador), Reefdoser EVO 3 e EVO 5. A descrição dos seus datapoints vem com a integração.
+- Todos os comandos são enviados à bomba, incluindo os que a lista acima deixa à nuvem (períodos, calibração…), que não foram verificados em bombas reais. Um comando que a bomba não confirma é assinalado como erro.
+- Uma bomba diz o que é através da descoberta Gizwits (UDP 12414) ou, na falta dela, através da sua informação de módulo (TCP 12416). Recebe o nome do modelo seguido do fim do seu endereço MAC (do seu endereço se a descoberta não responder): mude-lhe o nome no Home Assistant.
+- Uma bomba que não responde é mostrada como indisponível e volta por si.
+- Para adicionar, remover ou mudar uma bomba, use **⋮ → Reconfigurar** na entrada; **Configurar** contém o intervalo de atualização.
+- Não configure assim uma bomba que já vem com a sua conta: indique antes o seu endereço nas opções da entrada da conta (ver acima). Uma entrada com conta e uma entrada local podem coexistir para bombas diferentes.
 
 ---
 
@@ -426,7 +444,7 @@ As bombas também respondem na sua rede local. Depois de indicar o endereço, as
 
 ### Simulador local
 
-Um simulador do cloud Gizwits (`scripts/gizwits_simulator.py`) permite testar a integração sem hardware real nem acesso ao cloud. Configura-se através de `scripts/gizwits_sim_config.json`:
+Um simulador Gizwits (`scripts/gizwits_simulator.py`) permite testar a integração sem hardware real nem acesso à nuvem: simula a API da nuvem e, a pedido, as bombas na rede local. Configura-se através de `scripts/gizwits_sim_config.json`:
 
 | Chave | Descrição |
 |---|---|
@@ -434,9 +452,12 @@ Um simulador do cloud Gizwits (`scripts/gizwits_simulator.py`) permite testar a 
 | `virtual_ip` | IP onde o simulador escuta (`127.0.0.1` ignora o IP virtual) |
 | `interface` | Interface de rede para o IP virtual (opcional; se omitido, a interface da rota predefinida é detetada automaticamente, com `eth0` como recurso; substituível com `-i/--interface`) |
 | `port` | Porta (predefinição `8080`) |
-| `devices` | Lista de `{ "type": ..., "count": N }`; tipos: `smartdrift`, `dc_runner` (bomba de retorno), `dc_skimmer` |
+| `devices` | Lista de `{ "type": ..., "count": N }`; tipos: `smartdrift`, `dc_runner` (antiga variante suposta), `dc_runner_return` (bomba de retorno da série DC Runner), `dc_skimmer` (bomba do escumador da série DC Runner — mesmo firmware que `dc_runner_return`), `reefdoser` (bomba doseadora Reefdoser EVO 5), `reefdoser3` (Reefdoser EVO 3, product key e datapoints reais), `reefdoser1` (Reefdoser EVO 1, variante **suposta** de 1 canal com uma product key inventada, para testar a deteção do número de canais). Exceto para `dc_runner`, os documentos de datapoints servidos são os das bombas reais (`scripts/devices_datapoints/`) |
+| `lan_ips` | Opcional, numa entrada de `devices`: um endereço por dispositivo da entrada, por ordem. O dispositivo passa então a responder também na rede local como uma bomba real (UDP 12414, TCP 12416). Cada endereço é adicionado à interface e removido ao sair: escolha endereços livres (os de `127.0.0.0/8` não precisam de configuração). Com `"lan_udp": false` ao lado, os dispositivos da entrada ignoram a descoberta e só dizem o que são através da sua informação de módulo |
 
 Execução: `sudo python3 scripts/gizwits_simulator.py` (root necessário para adicionar o IP virtual).
+
+Para testar o modo local, indique os endereços de `lan_ips` em **Endereços das bombas na rede local** (opções da integração) ou, sem qualquer conta, adicione a integração com **Apenas rede local, sem conta** (o ficheiro-sinalizador do simulador não é necessário para isso). Os dois lados partilham o mesmo estado: uma alteração feita pela nuvem vê-se localmente, e vice-versa. O antigo `dc_runner` não tem lado local.
 
 Para que a região **Simulador** apareça no fluxo de configuração, crie o ficheiro de sinalização local (ignorado pelo git, nunca o submeta):
 

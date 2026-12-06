@@ -221,7 +221,10 @@ def _number(coordinator, key: str) -> AquaMedicNumberEntity:
 
 
 async def test_number_values_and_write(doser_coordinator):
-    assert _number(doser_coordinator, "doser_interval_2").native_value == 3.0
+    interval = _number(doser_coordinator, "doser_interval_2")
+    assert interval.native_value == 3.0
+    # Days skipped between two dosing days (0: every day).
+    assert interval.native_unit_of_measurement == "d"
     assert _number(doser_coordinator, "calibration_amount").native_value == 50.0
     entity = _number(doser_coordinator, "doser_interval_5")
     assert (entity.native_min_value, entity.native_max_value) == (0, 30)
