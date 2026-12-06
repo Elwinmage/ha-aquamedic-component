@@ -120,8 +120,8 @@ Wordt uw apparaat niet ondersteund? Neem contact met mij op.
 | Aqua Medic DC Runner-serie — opvoerpomp | <img alt="DC Runner" src="../img/runner.png" width="200" /> | `DC_Runner` | `00276aa006684c05805c297f60058c3d` | ✅ |
 | Aqua Medic DC Runner-serie — skimmerpomp | <img alt="skimmer" src="../img/skimmer.png" width="200" /> | `DC_Runner` | `00276aa006684c05805c297f60058c3d` | ✅ |
 | Aqua Medic DC Runner (oud / vermoedelijk) | | `DC_Runner` | `8879684725d14066922374e50889f893` | 🧪 |
-| Aqua Medic Reefdoser EVO 5 (doseerpomp met 5 kanalen) | <img alt="Reefdoser EVO 5" src="../img/reefdoser_evo5.png" width="200" /> | `Reef_Doser5` | `0c50e51476964bc18bf8efd9a7b5fc87` | 🧪 |
-| Aqua Medic Reefdoser EVO 3 (doseerpomp met 3 kanalen) | <img alt="Reefdoser EVO 3" src="../img/reefdoser_evo3.png" width="200" /> | — | — | ✅ werking bevestigd door een gebruiker |
+| Aqua Medic Reefdoser EVO 5 (doseerpomp met 5 kanalen) | <img alt="Reefdoser EVO 5" src="../img/reefdoser_evo5.png" width="200" /> | `Reef_Doser5` | `0c50e51476964bc18bf8efd9a7b5fc87` | ✅ |
+| Aqua Medic Reefdoser EVO 3 (doseerpomp met 3 kanalen) | <img alt="Reefdoser EVO 3" src="../img/reefdoser_evo3.png" width="200" /> | — | — | ✅ |
 
 > De **opvoerpomp** en de **skimmerpomp** van de DC Runner delen dezelfde firmware en dezelfde Gizwits-product key. Ze bieden een identieke set datapoints (gecontroleerd aan de hand van twee onafhankelijke opnames van echte apparaten) en worden door hetzelfde codepad afgehandeld — de twee rijen hierboven zijn hetzelfde apparaat met een andere pompkop. In Home Assistant verschijnen ze allebei als model *DC Runner*; gebruik de alias van het apparaat om te zien welke pomp welke is.
 >
@@ -298,7 +298,7 @@ data:
 
 ## Reefdoser EVO 5 (doseerpomp)
 
-> 🧪 Toegevoegd op basis van de datapointlijst en een statusuitlezing die een gebruiker van een echt toestel heeft doorgegeven (cloudregio EU). De entiteiten en het doseerprogramma volgen die opname; meld het als iets zich op uw pomp anders gedraagt. De EVO 3 (3 kanalen) is door een gebruiker als werkend bevestigd: ze biedt alleen kanaal 1 t/m 3.
+> ✅ Toegevoegd op basis van de datapointlijst en een statusuitlezing die een gebruiker van een echt toestel heeft doorgegeven (cloudregio EU). De entiteiten en het doseerprogramma volgen die opname; meld het als iets zich op uw pomp anders gedraagt. De EVO 3 (3 kanalen) is door een gebruiker als werkend bevestigd: ze biedt alleen kanaal 1 t/m 3.
 
 #### Entiteiten
 

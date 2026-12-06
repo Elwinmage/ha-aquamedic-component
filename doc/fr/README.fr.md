@@ -119,8 +119,8 @@ Votre appareil n'est pas supporté ? Contactez-moi.
 | Aqua Medic EcoDrift / SmartDrift x.1 / x.3 | <img width="368" height="1024" alt="image" src="https://github.com/user-attachments/assets/3cc74acc-aab7-4bbf-a386-51155cf11943" /> | `Current_Pump` | `63632f4902094055ab3fd994c0d612fa` | ✅ |
 | Aqua Medic DC Runner x.1 / x.2 / x.3 (pompe de remontée) | <img width="368" height="441" alt="image" src="https://github.com/user-attachments/assets/99d5e986-a100-41b9-94dd-30b38d9b3661" /> | `DC_Runner` | `8879684725d14066922374e50889f893` | 🧪 |
 | Aqua Medic DC Runner (pompe d'écumeur) | <img alt="écumeur" src="doc/img/skimmer.png" width="200" /> | `DC_Runner` | `00276aa006684c05805c297f60058c3d` | ✅ |
-| Aqua Medic Reefdoser EVO 5 (pompe doseuse 5 canaux) | <img alt="Reefdoser EVO 5" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo5.png" width="200" /> | `Reef_Doser5` | `0c50e51476964bc18bf8efd9a7b5fc87` | 🧪 |
-| Aqua Medic Reefdoser EVO 3 (pompe doseuse 3 canaux) | <img alt="Reefdoser EVO 3" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo3.png" width="200" /> | — | — | ✅ fonctionnement confirmé par un utilisateur |
+| Aqua Medic Reefdoser EVO 5 (pompe doseuse 5 canaux) | <img alt="Reefdoser EVO 5" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo5.png" width="200" /> | `Reef_Doser5` | `0c50e51476964bc18bf8efd9a7b5fc87` | ✅ |
+| Aqua Medic Reefdoser EVO 3 (pompe doseuse 3 canaux) | <img alt="Reefdoser EVO 3" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo3.png" width="200" /> | — | — | ✅ |
 
 Tous ces appareils utilisent la plateforme IoT Gizwits (même backend que l'application officielle Aqua Medic). La prise en charge d'appareils supplémentaires pourra être ajoutée dans de futures versions.
 
@@ -305,7 +305,7 @@ data:
 
 ## Reefdoser EVO 5 (pompe doseuse)
 
-> 🧪 Ajoutée d'après la liste des datapoints et une lecture d'état remontées par un utilisateur d'un appareil réel (région cloud EU). Les entités et le programme de dosage suivent cette capture : signalez tout comportement différent sur votre pompe. L'EVO 3 (3 canaux) a été confirmée fonctionnelle par un utilisateur : elle n'expose que les canaux 1 à 3.
+> ✅ Ajoutée d'après la liste des datapoints et une lecture d'état remontées par un utilisateur d'un appareil réel (région cloud EU). Les entités et le programme de dosage suivent cette capture : signalez tout comportement différent sur votre pompe. L'EVO 3 (3 canaux) a été confirmée fonctionnelle par un utilisateur : elle n'expose que les canaux 1 à 3.
 
 #### Entités
 

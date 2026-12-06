@@ -119,8 +119,8 @@ Ihr Gerät wird nicht unterstützt? Kontaktieren Sie mich.
 | Aqua Medic EcoDrift / SmartDrift x.1 / x.3 | <img width="1024" height="1024" alt="image" src="https://github.com/user-attachments/assets/3cc74acc-aab7-4bbf-a386-51155cf11943" /> | `Current_Pump` | `63632f4902094055ab3fd994c0d612fa` | ✅ |
 | Aqua Medic DC Runner x.1 / x.2 / x.3 (Rückförderpumpe) | <img width="368" height="441" alt="image" src="https://github.com/user-attachments/assets/99d5e986-a100-41b9-94dd-30b38d9b3661" /> | `DC_Runner` | `8879684725d14066922374e50889f893` | 🧪 |
 | Aqua Medic DC Runner (Abschäumerpumpe) | <img alt="Abschäumer" src="doc/img/skimmer.png" width="200" /> | `DC_Runner` | `00276aa006684c05805c297f60058c3d` | ✅ |
-| Aqua Medic Reefdoser EVO 5 (5-Kanal-Dosierpumpe) | <img alt="Reefdoser EVO 5" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo5.png" width="200" /> | `Reef_Doser5` | `0c50e51476964bc18bf8efd9a7b5fc87` | 🧪 |
-| Aqua Medic Reefdoser EVO 3 (3-Kanal-Dosierpumpe) | <img alt="Reefdoser EVO 3" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo3.png" width="200" /> | — | — | ✅ von einem Nutzer als funktionsfähig bestätigt |
+| Aqua Medic Reefdoser EVO 5 (5-Kanal-Dosierpumpe) | <img alt="Reefdoser EVO 5" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo5.png" width="200" /> | `Reef_Doser5` | `0c50e51476964bc18bf8efd9a7b5fc87` | ✅ |
+| Aqua Medic Reefdoser EVO 3 (3-Kanal-Dosierpumpe) | <img alt="Reefdoser EVO 3" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo3.png" width="200" /> | — | — | ✅ |
 
 Alle diese Geräte verwenden die Gizwits-IoT-Plattform (dasselbe Backend wie die offizielle Aqua Medic App). Die Unterstützung weiterer Geräte kann in zukünftigen Versionen hinzugefügt werden.
 
@@ -305,7 +305,7 @@ data:
 
 ## Reefdoser EVO 5 (Dosierpumpe)
 
-> 🧪 Hinzugefügt anhand der Datenpunktliste und einer Statusabfrage, die ein Nutzer von einem echten Gerät gemeldet hat (Cloud-Region EU). Entitäten und Dosierprogramm folgen dieser Aufzeichnung – bitte melden Sie abweichendes Verhalten Ihrer Pumpe. Die EVO 3 (3 Kanäle) wurde von einem Nutzer als funktionsfähig bestätigt: sie stellt nur die Kanäle 1–3 bereit.
+> ✅ Hinzugefügt anhand der Datenpunktliste und einer Statusabfrage, die ein Nutzer von einem echten Gerät gemeldet hat (Cloud-Region EU). Entitäten und Dosierprogramm folgen dieser Aufzeichnung – bitte melden Sie abweichendes Verhalten Ihrer Pumpe. Die EVO 3 (3 Kanäle) wurde von einem Nutzer als funktionsfähig bestätigt: sie stellt nur die Kanäle 1–3 bereit.
 
 #### Entitäten
 

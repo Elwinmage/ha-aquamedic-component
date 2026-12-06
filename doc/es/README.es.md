@@ -119,8 +119,8 @@ Todos están documentados juntos en la [página del proyecto ReefTech](https://e
 | Aqua Medic EcoDrift / SmartDrift x.1 / x.3 | <img width="368" height="1024" alt="image" src="https://github.com/user-attachments/assets/3cc74acc-aab7-4bbf-a386-51155cf11943" /> | `Current_Pump` | `63632f4902094055ab3fd994c0d612fa` | ✅ |
 | Aqua Medic DC Runner x.1 / x.2 / x.3 (bomba de retorno) | <img width="368" height="441" alt="image" src="https://github.com/user-attachments/assets/99d5e986-a100-41b9-94dd-30b38d9b3661" /> | `DC_Runner` | `8879684725d14066922374e50889f893` | 🧪 |
 | Aqua Medic DC Runner (bomba de espumador) | <img alt="espumador" src="doc/img/skimmer.png" width="200" /> | `DC_Runner` | `00276aa006684c05805c297f60058c3d` | ✅ |
-| Aqua Medic Reefdoser EVO 5 (bomba dosificadora de 5 canales) | <img alt="Reefdoser EVO 5" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo5.png" width="200" /> | `Reef_Doser5` | `0c50e51476964bc18bf8efd9a7b5fc87` | 🧪 |
-| Aqua Medic Reefdoser EVO 3 (bomba dosificadora de 3 canales) | <img alt="Reefdoser EVO 3" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo3.png" width="200" /> | — | — | ✅ confirmado por un usuario |
+| Aqua Medic Reefdoser EVO 5 (bomba dosificadora de 5 canales) | <img alt="Reefdoser EVO 5" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo5.png" width="200" /> | `Reef_Doser5` | `0c50e51476964bc18bf8efd9a7b5fc87` | ✅ |
+| Aqua Medic Reefdoser EVO 3 (bomba dosificadora de 3 canales) | <img alt="Reefdoser EVO 3" src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/doc/img/reefdoser_evo3.png" width="200" /> | — | — | ✅ |
 
 Todos estos dispositivos utilizan la plataforma IoT Gizwits (el mismo backend que la aplicación oficial Aqua Medic). La compatibilidad con dispositivos adicionales podrá añadirse en futuras versiones.
 
@@ -305,7 +305,7 @@ data:
 
 ## Reefdoser EVO 5 (bomba dosificadora)
 
-> 🧪 Añadida a partir de la lista de datapoints y de una lectura de estado aportadas por un usuario de un equipo real (región cloud EU). Las entidades y el programa de dosificación siguen esa captura: avise de cualquier comportamiento distinto en su bomba. La EVO 3 (3 canales) ha sido confirmada por un usuario: solo expone los canales 1 a 3.
+> ✅ Añadida a partir de la lista de datapoints y de una lectura de estado aportadas por un usuario de un equipo real (región cloud EU). Las entidades y el programa de dosificación siguen esa captura: avise de cualquier comportamiento distinto en su bomba. La EVO 3 (3 canales) ha sido confirmada por un usuario: solo expone los canales 1 a 3.
 
 #### Entidades
 
