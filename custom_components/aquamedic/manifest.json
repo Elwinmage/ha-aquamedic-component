@@ -1,16 +1,10 @@
 {
   "domain": "aquamedic",
   "name": "Aqua Medic",
-  "after_dependencies": [
-    "frontend"
-  ],
-  "codeowners": [
-    "@Elwinmage"
-  ],
+  "after_dependencies": ["frontend"],
+  "codeowners": ["@Elwinmage"],
   "config_flow": true,
-  "dependencies": [
-    "http"
-  ],
+  "dependencies": ["http", "websocket_api"],
   "documentation": "https://github.com/Elwinmage/ha-aquamedic-component",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/Elwinmage/ha-aquamedic-component/issues",

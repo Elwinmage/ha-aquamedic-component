@@ -174,6 +174,12 @@
       },
       "calibration": {
         "name": "Kalibratie"
+      },
+      "doser_stock_monitoring": {
+        "name": "Kanaal {channel} voorraadbewaking"
+      },
+      "catalog_auto_update": {
+        "name": "Automatisch bijwerken"
       }
     },
     "select": {
@@ -218,6 +224,12 @@
           "channel_3": "Kanaal 3",
           "channel_4": "Kanaal 4",
           "channel_5": "Kanaal 5"
+        }
+      },
+      "doser_supplement": {
+        "name": "Kanaal {channel} supplement",
+        "state": {
+          "none": "Geen"
         }
       }
     },
@@ -278,6 +290,15 @@
       },
       "calibration_amount": {
         "name": "Kalibratiehoeveelheid"
+      },
+      "doser_container_size": {
+        "name": "Kanaal {channel} flesgrootte"
+      },
+      "doser_container_volume": {
+        "name": "Kanaal {channel} resterend supplement"
+      },
+      "doser_stock_alert_days": {
+        "name": "Voorraadwaarschuwing"
       }
     },
     "binary_sensor": {
@@ -316,6 +337,15 @@
       },
       "calibration_time": {
         "name": "Kalibratietijd"
+      },
+      "doser_remaining_days": {
+        "name": "Kanaal {channel} resterende dagen"
+      },
+      "doser_dosed_today": {
+        "name": "Kanaal {channel} vandaag gedoseerd"
+      },
+      "doser_doses_today": {
+        "name": "Kanaal {channel} doses vandaag"
       }
     }
   },
@@ -351,6 +381,17 @@
           "description": "Lijst met doseringen (maximaal 24), elk met time (HH:MM of minuten sinds middernacht) en amount_ml (hele ml). Een lege lijst wist het programma. Twee doseringen mogen niet in dezelfde minuut vallen."
         }
       }
+    }
+  },
+  "exceptions": {
+    "catalog_unknown": {
+      "message": "De supplementencatalogus is nog niet gecontroleerd."
+    },
+    "catalog_incompatible": {
+      "message": "Supplementencatalogus {version} vereist versie {minimum} van de integratie of nieuwer."
+    },
+    "catalog_install_failed": {
+      "message": "Bijwerken van de supplementencatalogus mislukt: {error}"
     }
   }
 }

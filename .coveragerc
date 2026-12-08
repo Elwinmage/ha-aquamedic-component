@@ -1,6 +1,12 @@
 [run]
 source =
     custom_components
+# Copies of the reeftech-catalog client (scripts/sync_client.py there),
+# tested at 100 % in that repository
+omit =
+    custom_components/aquamedic/catalog_pack.py
+    custom_components/aquamedic/catalog_runtime.py
+    custom_components/aquamedic/catalog_conversion.py
 
 [report]
 exclude_lines =

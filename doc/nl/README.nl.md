@@ -313,6 +313,14 @@ data:
 | **Kalibratietijd** | Kalibratietijd die de pomp meldt, in seconden (diagnose) |
 | **Open circuit** / **UART communication fault** | Waarschuwingen (diagnose) |
 | **Refresh** | Forceert een onmiddellijke verversing van de gegevens |
+| **Kanaal 1–5 supplement** | Supplement van de kop, gekozen in de supplementencatalogus (`none`: lege kop). Het attribuut `supplement` beschrijft het voor de kaart |
+| **Kanaal 1–5 flesgrootte** / **Kanaal 1–5 resterend supplement** | Grootte van een volle fles en resterend volume, in ml. Het resterend volume daalt met de doses van het programma; opnieuw instellen bij het bijvullen |
+| **Kanaal 1–5 voorraadbewaking** | Volgt de voorraad van de kop (niveau, resterende dagen, waarschuwing) (configuratie) |
+| **Voorraadwaarschuwing** | Resterende dagen waaronder een kop waarschuwt (configuratie) |
+| **Kanaal 1–5 resterende dagen** / **vandaag gedoseerd** / **doses vandaag** | Dagen dat de fles nog meegaat (attribuut `low`: onder de waarschuwing), volume en aantal doses van het programma die vandaag al geweest zijn |
+| **Supplementencatalogus** / **Automatisch bijwerken** | Versie van de supplementencatalogus ([reeftech-catalog](https://github.com/Elwinmage/reeftech-catalog)) en het automatisch bijwerken ervan (op het account met een doseerpomp) |
+
+> De pomp weet niet wat hij doseert en telt geen doses: supplement, fles en voorraad worden door de integratie bijgehouden, die elke minuut van elke fles aftrekt wat het programma voorzag (pomp en kanaalprogramma aan). Met een interval wordt het geplande volume over alle dagen verdeeld. Dat toont de [ha-reef-card](https://github.com/Elwinmage/ha-reef-card) in de Reefdoser-weergave, zoals bij een ReefDose.
 
 #### Doseerprogramma
 
@@ -449,6 +457,8 @@ Met een Gizwits-simulator (`scripts/gizwits_simulator.py`) kunt u de integratie 
 | `lan_ips` | Optioneel, in een `devices`-item: één adres per apparaat van het item, in volgorde. Het apparaat antwoordt dan ook op het lokale netwerk zoals een echte pomp (UDP 12414, TCP 12416). Elk adres wordt aan de interface toegevoegd en bij het afsluiten verwijderd: kies vrije adressen (adressen in `127.0.0.0/8` vragen geen instelling). Met `"lan_udp": false` ernaast negeren de apparaten van het item de detectie en laten ze alleen via hun module-informatie weten wat ze zijn |
 
 Start hem met `sudo python3 scripts/gizwits_simulator.py` (root is nodig om het virtuele IP toe te voegen).
+
+Om alleen de doseerpompen te proberen, start `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` een Reefdoser EVO 5 en een EVO 3 (de EVO 3 ook op het lokale netwerk, op `127.0.0.13`), zonder root omdat alleen loopback-adressen worden gebruikt. Elk kanaal heeft een ander demoprogramma (meerdere doses per dag, een uitgeschakeld programma, een interval), de klok van de pomp volgt de tijd, en het uitschakelen van de kalibratie meldt hoe lang die liep (`time1`).
 
 Om de lokale modus te testen vult u de `lan_ips`-adressen in bij **Adressen van de pompen op het lokale netwerk** (opties van de integratie) of voegt u, zonder enig account, de integratie toe met **Alleen lokaal netwerk, zonder account** (het vlagbestand van de simulator is daarvoor niet nodig). Beide kanten delen één toestand: een wijziging via de cloud is lokaal zichtbaar, en omgekeerd. De oude `dc_runner` heeft geen lokale kant.
 

@@ -12,6 +12,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
+from .catalog_runtime import async_setup_catalog, async_unload_catalog
 from .client import AquaMedicAuthError, AquaMedicClient, AquaMedicConnectionError
 from .const import (
     CONF_ACCESS_TOKEN,
@@ -32,9 +33,12 @@ from .const import (
 )
 from .coordinator import AquaMedicCoordinator
 from .datapoints import load_documents
+from .doser import channel_count
+from .doser_stock import DoserStore, DoserTracker
 from .local_client import LocalOnlyClient
 from .maintenance import MaintenanceStore
 from .services import async_register_services, async_unregister_services
+from .supplements import CATALOG
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -45,6 +49,7 @@ PLATFORMS: list[str] = [
     "binary_sensor",
     "button",
     "sensor",
+    "update",
 ]
 
 # The integration is set up from the UI only; this tells hassfest so, now
@@ -202,6 +207,10 @@ async def _async_finish_setup(
     maintenance = MaintenanceStore(hass, entry.entry_id)
     await maintenance.async_load()
     coordinator.maintenance = maintenance
+    # Supplements and stock of the dosing pumps, read by their entities
+    doser_store = DoserStore(hass, entry.entry_id)
+    await doser_store.async_load()
+    coordinator.doser_store = doser_store
 
     await coordinator.async_config_entry_first_refresh()
 
@@ -230,6 +239,12 @@ async def _async_finish_setup(
     _async_remove_stale_devices(hass, entry, set(coordinator.data or {}))
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+    if _has_doser(coordinator):
+        # The supplements catalog (bottles of the heads) and the stock follow-up
+        await async_setup_catalog(hass, entry, CATALOG)
+        tracker = DoserTracker(hass, coordinator, doser_store)
+        tracker.async_start()
+        coordinator.doser_tracker = tracker
     # Also done in async_setup(); kept here so the services exist whichever
     # way the entry was set up.
     async_register_services(hass)
@@ -237,11 +252,26 @@ async def _async_finish_setup(
     return True
 
 
+def _has_doser(coordinator: AquaMedicCoordinator) -> bool:
+    """Whether the entry holds at least one dosing pump."""
+    return any(
+        channel_count(dev.product_key, dev.attrs)
+        for dev in (coordinator.data or {}).values()
+    )
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
-        hass.data[DOMAIN].pop(entry.entry_id, None)
+        coordinator = hass.data[DOMAIN].pop(entry.entry_id, None)
+        tracker = getattr(coordinator, "doser_tracker", None)
+        if tracker is not None:
+            tracker.async_stop()
+        store = getattr(coordinator, "doser_store", None)
+        if store is not None:
+            await store.async_flush()
+        await async_unload_catalog(hass, entry, CATALOG)
         if not hass.data[DOMAIN]:
             async_unregister_services(hass)
     return unload_ok

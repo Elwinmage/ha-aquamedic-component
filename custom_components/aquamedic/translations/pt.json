@@ -174,6 +174,12 @@
       },
       "calibration": {
         "name": "Calibração"
+      },
+      "doser_stock_monitoring": {
+        "name": "Monitorização do stock canal {channel}"
+      },
+      "catalog_auto_update": {
+        "name": "Atualização automática"
       }
     },
     "select": {
@@ -218,6 +224,12 @@
           "channel_3": "Canal 3",
           "channel_4": "Canal 4",
           "channel_5": "Canal 5"
+        }
+      },
+      "doser_supplement": {
+        "name": "Suplemento canal {channel}",
+        "state": {
+          "none": "Nenhum"
         }
       }
     },
@@ -278,6 +290,15 @@
       },
       "calibration_amount": {
         "name": "Quantidade de calibração"
+      },
+      "doser_container_size": {
+        "name": "Tamanho do frasco canal {channel}"
+      },
+      "doser_container_volume": {
+        "name": "Suplemento restante canal {channel}"
+      },
+      "doser_stock_alert_days": {
+        "name": "Alerta de stock"
       }
     },
     "binary_sensor": {
@@ -316,6 +337,15 @@
       },
       "calibration_time": {
         "name": "Tempo de calibração"
+      },
+      "doser_remaining_days": {
+        "name": "Dias restantes canal {channel}"
+      },
+      "doser_dosed_today": {
+        "name": "Dosado hoje canal {channel}"
+      },
+      "doser_doses_today": {
+        "name": "Doses hoje canal {channel}"
       }
     }
   },
@@ -351,6 +381,17 @@
           "description": "Lista de doses (no máximo 24), cada uma com time (HH:MM ou minutos desde a meia-noite) e amount_ml (ml inteiros). Uma lista vazia apaga o programa. Duas doses não podem ter o mesmo minuto."
         }
       }
+    }
+  },
+  "exceptions": {
+    "catalog_unknown": {
+      "message": "O catálogo de suplementos ainda não foi verificado."
+    },
+    "catalog_incompatible": {
+      "message": "O catálogo de suplementos {version} requer a versão {minimum} da integração ou mais recente."
+    },
+    "catalog_install_failed": {
+      "message": "Falha na atualização do catálogo de suplementos: {error}"
     }
   }
 }

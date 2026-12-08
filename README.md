@@ -311,6 +311,14 @@ data:
 | **Calibration time** | Calibration time reported by the pump, in seconds (diagnostic) |
 | **Open circuit** / **UART communication fault** | Alerts (diagnostic) |
 | **Refresh** | Forces an immediate data refresh |
+| **Channel 1–5 supplement** | Supplement of the head, chosen in the supplements catalog (`none`: empty head). The `supplement` attribute describes it for the card |
+| **Channel 1–5 bottle size** / **Channel 1–5 supplement left** | Size of a full bottle and volume left, in ml. The volume left goes down as the program doses; set it again when the bottle is refilled |
+| **Channel 1–5 stock monitoring** | Follows the stock of the head (level, days left, alert) (configuration) |
+| **Stock alert** | Days of supplement left below which a head warns (configuration) |
+| **Channel 1–5 days left** / **dosed today** / **doses today** | Days the bottle still lasts (`low` attribute: under the stock alert), volume and number of doses of the program already due today |
+| **Supplements catalog** / **Automatic update** | Release of the supplements catalog ([reeftech-catalog](https://github.com/Elwinmage/reeftech-catalog)) and its automatic update (on the account holding a doser) |
+
+> The pump knows nothing of what it doses and counts no dose: supplement, bottle and stock are kept by the integration, which takes every minute from each bottle what the program planned (pump and channel schedule on). With an interval, the planned volume is spread over every day. This is what the [ha-reef-card](https://github.com/Elwinmage/ha-reef-card) draws on the Reefdoser view, like a ReefDose.
 
 #### Dose program
 
@@ -447,6 +455,8 @@ A Gizwits simulator (`scripts/gizwits_simulator.py`) lets you test the integrati
 | `lan_ips` | Optional, in a `devices` entry: one address per device of the entry, in order. The device then also answers on the local network like a real pump (UDP 12414, TCP 12416). Each address is added to the interface and removed on exit, so pick free ones (addresses in `127.0.0.0/8` need no setup). With `"lan_udp": false` next to it, the devices of the entry ignore the discovery and only tell what they are through their module information |
 
 Run it with `sudo python3 scripts/gizwits_simulator.py` (root is required to add the virtual IP).
+
+To try the dosing pumps alone, `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` starts a Reefdoser EVO 5 and an EVO 3 (the EVO 3 also on the local network, at `127.0.0.13`), without root since it only uses loopback addresses. Each channel carries a different demo program (several doses a day, a schedule off, an interval), the pump clock follows the time, and switching the calibration off reports how long it ran (`time1`).
 
 To test the local mode, give the `lan_ips` addresses in **Pump addresses on the local network** (options of the integration) or, without any account, add the integration with **Local network only, without an account** (the simulator flag file is not needed for that). Both sides share one state: a change made through the cloud is seen locally, and the other way round. The legacy `dc_runner` has no local side.
 

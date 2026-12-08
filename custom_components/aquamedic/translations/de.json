@@ -198,6 +198,12 @@
       },
       "calibration": {
         "name": "Kalibrierung"
+      },
+      "doser_stock_monitoring": {
+        "name": "Kanal {channel} Vorratsüberwachung"
+      },
+      "catalog_auto_update": {
+        "name": "Automatische Aktualisierung"
       }
     },
     "select": {
@@ -242,6 +248,12 @@
           "channel_3": "Kanal 3",
           "channel_4": "Kanal 4",
           "channel_5": "Kanal 5"
+        }
+      },
+      "doser_supplement": {
+        "name": "Kanal {channel} Ergänzung",
+        "state": {
+          "none": "Keine"
         }
       }
     },
@@ -302,6 +314,15 @@
       },
       "calibration_amount": {
         "name": "Kalibriermenge"
+      },
+      "doser_container_size": {
+        "name": "Kanal {channel} Flaschengröße"
+      },
+      "doser_container_volume": {
+        "name": "Kanal {channel} verbleibende Ergänzung"
+      },
+      "doser_stock_alert_days": {
+        "name": "Vorratswarnung"
       }
     },
     "binary_sensor": {
@@ -340,6 +361,15 @@
       },
       "calibration_time": {
         "name": "Kalibrierzeit"
+      },
+      "doser_remaining_days": {
+        "name": "Kanal {channel} verbleibende Tage"
+      },
+      "doser_dosed_today": {
+        "name": "Kanal {channel} heute dosiert"
+      },
+      "doser_doses_today": {
+        "name": "Kanal {channel} Dosen heute"
       }
     }
   },
@@ -375,6 +405,17 @@
           "description": "Liste der Dosierungen (höchstens 24), jeweils mit time (HH:MM oder Minuten seit Mitternacht) und amount_ml (ganze ml). Eine leere Liste löscht das Programm. Zwei Dosierungen dürfen nicht in derselben Minute liegen."
         }
       }
+    }
+  },
+  "exceptions": {
+    "catalog_unknown": {
+      "message": "Der Ergänzungskatalog wurde noch nicht geprüft."
+    },
+    "catalog_incompatible": {
+      "message": "Ergänzungskatalog {version} benötigt Version {minimum} der Integration oder neuer."
+    },
+    "catalog_install_failed": {
+      "message": "Aktualisierung des Ergänzungskatalogs fehlgeschlagen: {error}"
     }
   }
 }

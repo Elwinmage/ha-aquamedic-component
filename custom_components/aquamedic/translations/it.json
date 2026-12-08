@@ -174,6 +174,12 @@
       },
       "calibration": {
         "name": "Calibrazione"
+      },
+      "doser_stock_monitoring": {
+        "name": "Monitoraggio scorte canale {channel}"
+      },
+      "catalog_auto_update": {
+        "name": "Aggiornamento automatico"
       }
     },
     "select": {
@@ -218,6 +224,12 @@
           "channel_3": "Canale 3",
           "channel_4": "Canale 4",
           "channel_5": "Canale 5"
+        }
+      },
+      "doser_supplement": {
+        "name": "Integratore canale {channel}",
+        "state": {
+          "none": "Nessuno"
         }
       }
     },
@@ -278,6 +290,15 @@
       },
       "calibration_amount": {
         "name": "Quantità di calibrazione"
+      },
+      "doser_container_size": {
+        "name": "Dimensione flacone canale {channel}"
+      },
+      "doser_container_volume": {
+        "name": "Integratore rimanente canale {channel}"
+      },
+      "doser_stock_alert_days": {
+        "name": "Avviso scorte"
       }
     },
     "binary_sensor": {
@@ -316,6 +337,15 @@
       },
       "calibration_time": {
         "name": "Tempo di calibrazione"
+      },
+      "doser_remaining_days": {
+        "name": "Giorni rimanenti canale {channel}"
+      },
+      "doser_dosed_today": {
+        "name": "Dosato oggi canale {channel}"
+      },
+      "doser_doses_today": {
+        "name": "Dosi oggi canale {channel}"
       }
     }
   },
@@ -351,6 +381,17 @@
           "description": "Elenco delle dosi (al massimo 24), ciascuna con time (HH:MM o minuti dalla mezzanotte) e amount_ml (ml interi). Un elenco vuoto cancella il programma. Due dosi non possono avere lo stesso minuto."
         }
       }
+    }
+  },
+  "exceptions": {
+    "catalog_unknown": {
+      "message": "Il catalogo degli integratori non è ancora stato verificato."
+    },
+    "catalog_incompatible": {
+      "message": "Il catalogo degli integratori {version} richiede la versione {minimum} dell'integrazione o successiva."
+    },
+    "catalog_install_failed": {
+      "message": "Aggiornamento del catalogo degli integratori non riuscito: {error}"
     }
   }
 }

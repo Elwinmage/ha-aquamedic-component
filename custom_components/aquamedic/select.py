@@ -9,8 +9,10 @@ from homeassistant.components.select import SelectEntity, SelectEntityDescriptio
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .catalog_runtime import signal_catalog_changed
 from .const import (
     DC_SKIMMER_PRODUCT_KEY,
     DOMAIN,
@@ -18,12 +20,20 @@ from .const import (
 )
 from .coordinator import AquaMedicCoordinator
 from .doser import CHANNEL_COUNT, channel_count, channels_of
-from .entity import AquaMedicEntity, ReefRoleMixin
+from .entity import AquaMedicDoserEntity, AquaMedicEntity, ReefRoleMixin
 from .maintenance import (
     PUMP_ROLE_OPTIONS,
     PUMP_ROLE_UNKNOWN,
     get_store,
     role_is_user_defined,
+)
+from .supplements import (
+    NO_SUPPLEMENT,
+    empty_supplement,
+    supplement_by_fullname,
+    supplement_by_uid,
+    supplements,
+    unknown_supplement,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -140,6 +150,10 @@ async def async_setup_entry(
             descs = DC_SKIMMER_SELECT_DESCRIPTIONS
         elif channels := channel_count(dev.product_key, dev.attrs):
             descs = reefdoser_select_descriptions(channels)
+            entities.extend(
+                AquaMedicDoserSupplementSelect(coordinator, did, channel)
+                for channel in channels_of(channels)
+            )
         else:
             # No `continue`: the legacy DC Runner product key exposes no
             # Gizwits select but still needs its pump role select below.
@@ -282,3 +296,70 @@ class AquaMedicPumpRoleSelect(ReefRoleMixin, AquaMedicEntity, SelectEntity):  # 
             self._unsub()
             self._unsub = None
         await super().async_will_remove_from_hass()
+
+
+class AquaMedicDoserSupplementSelect(AquaMedicDoserEntity, SelectEntity):  # type: ignore[misc]
+    """Supplement dosed by a Reefdoser channel, chosen in the catalog.
+
+    The options are the full names of the supplements section of
+    reeftech-catalog ("Brand - Name"), plus ``none`` for an empty head. The
+    ``supplement`` attribute describes the choice the way the redsea
+    integration does for a ReefDose head, which the card draws as is.
+    """
+
+    _attr_icon = "mdi:bottle-tonic-outline"
+
+    _attr_translation_key = "doser_supplement"
+
+    def __init__(
+        self, coordinator: AquaMedicCoordinator, did: str, channel: int
+    ) -> None:
+        super().__init__(coordinator, did, channel)
+
+    def _supplement(self) -> dict:
+        uid = self._stock.supplement
+        if not uid:
+            return empty_supplement()
+        return supplement_by_uid(self.hass, uid) or unknown_supplement(uid)
+
+    @property
+    def options(self) -> list[str]:  # type: ignore[reportIncompatibleVariableOverride]
+        names = [s["fullname"] for s in supplements(self.hass)]
+        current = self.current_option
+        if current not in (None, NO_SUPPLEMENT) and current not in names:
+            names.append(current)
+        return [NO_SUPPLEMENT, *names]
+
+    @property
+    def current_option(self) -> str | None:  # type: ignore[reportIncompatibleVariableOverride]
+        if not self._stock.supplement:
+            return NO_SUPPLEMENT
+        return self._supplement()["fullname"]
+
+    def _extra_attributes(self) -> dict:
+        return {"supplement": self._supplement()}
+
+    async def async_select_option(self, option: str) -> None:
+        store = self._doser_store
+        if option == NO_SUPPLEMENT:
+            store.set_supplement(self._did, self._channel, None)
+            return
+        supplement = supplement_by_fullname(self.hass, option)
+        if supplement is None:
+            _LOGGER.error("Unknown supplement '%s' for %s", option, self._did)
+            return
+        store.set_supplement(
+            self._did,
+            self._channel,
+            supplement["uid"],
+            max(supplement["sizes"], default=0),
+        )
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        # A catalog release can add supplements (options) or rename one
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass, signal_catalog_changed(DOMAIN), self._on_store_change
+            )
+        )

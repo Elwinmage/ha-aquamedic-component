@@ -198,6 +198,12 @@
       },
       "calibration": {
         "name": "Calibration"
+      },
+      "doser_stock_monitoring": {
+        "name": "Channel {channel} stock monitoring"
+      },
+      "catalog_auto_update": {
+        "name": "Automatic update"
       }
     },
     "select": {
@@ -242,6 +248,12 @@
           "channel_3": "Channel 3",
           "channel_4": "Channel 4",
           "channel_5": "Channel 5"
+        }
+      },
+      "doser_supplement": {
+        "name": "Channel {channel} supplement",
+        "state": {
+          "none": "None"
         }
       }
     },
@@ -302,6 +314,15 @@
       },
       "calibration_amount": {
         "name": "Calibration amount"
+      },
+      "doser_container_size": {
+        "name": "Channel {channel} bottle size"
+      },
+      "doser_container_volume": {
+        "name": "Channel {channel} supplement left"
+      },
+      "doser_stock_alert_days": {
+        "name": "Stock alert"
       }
     },
     "binary_sensor": {
@@ -340,6 +361,15 @@
       },
       "calibration_time": {
         "name": "Calibration time"
+      },
+      "doser_remaining_days": {
+        "name": "Channel {channel} days left"
+      },
+      "doser_dosed_today": {
+        "name": "Channel {channel} dosed today"
+      },
+      "doser_doses_today": {
+        "name": "Channel {channel} doses today"
       }
     }
   },
@@ -375,6 +405,17 @@
           "description": "List of doses (24 at most), each with a time (HH:MM or minutes since midnight) and an amount_ml (whole ml). An empty list clears the program. Two doses cannot share the same minute."
         }
       }
+    }
+  },
+  "exceptions": {
+    "catalog_unknown": {
+      "message": "The supplements catalog has not been checked yet."
+    },
+    "catalog_incompatible": {
+      "message": "Supplements catalog {version} needs version {minimum} of the integration or newer."
+    },
+    "catalog_install_failed": {
+      "message": "Supplements catalog update failed: {error}"
     }
   }
 }

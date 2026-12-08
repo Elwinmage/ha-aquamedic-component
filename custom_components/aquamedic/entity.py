@@ -13,6 +13,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DC_RUNNER_PRODUCT_KEY, DC_RUNNER_SERIES_PRODUCT_KEY, DOMAIN
 from .coordinator import AquaMedicCoordinator, AquaMedicDeviceData
 from .doser import KNOWN_PRODUCTS, channel_count
+from .doser_stock import ChannelStock, DoserStore, get_doser_store
 from .maintenance import (
     PUMP_ROLE_UNKNOWN,
     MaintenanceStore,
@@ -212,6 +213,80 @@ class AquaMedicMaintenanceEntity(ReefRoleMixin, AquaMedicEntity):  # type: ignor
 
         self._unsub = self._store.async_add_listener(
             self._did, self._task.key, _changed
+        )
+
+    async def async_will_remove_from_hass(self) -> None:
+        if self._unsub is not None:
+            self._unsub()
+            self._unsub = None
+        await super().async_will_remove_from_hass()
+
+
+class AquaMedicDoserEntity(AquaMedicEntity):
+    """Common part of the entities a Reefdoser channel gets from the integration.
+
+    Supplement, bottle and stock are kept by the integration (see
+    doser_stock.py), not by the pump: these entities read and write the
+    DoserStore, stay available while the pump is offline, and follow the
+    store rather than the cloud polls. A channel number set on the instance
+    (``channel``) is published as the ``channel`` attribute along with the
+    ``reef_role``, which is how the card puts each entity on its head; a
+    channel of 0 means the whole pump.
+    """
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: AquaMedicCoordinator,
+        did: str,
+        channel: int = 0,
+    ) -> None:
+        # Set by each subclass: also the unique_id suffix and the reef_role
+        key = str(self._attr_translation_key)
+        super().__init__(coordinator, did, f"{key}_{channel}" if channel else key)
+        self._channel = channel
+        if channel:
+            self._attr_translation_placeholders = {"channel": str(channel)}
+        self._unsub: Callable[[], None] | None = None
+
+    @property
+    def _doser_store(self) -> DoserStore:
+        return get_doser_store(self.coordinator)
+
+    @property
+    def _stock(self) -> ChannelStock:
+        return self._doser_store.get(self._did, self._channel)
+
+    @property
+    def _attrs(self) -> dict[str, Any]:
+        dev = self._device
+        return dev.attrs if dev else {}
+
+    @property
+    def available(self) -> bool:  # type: ignore[override]
+        # Bookkeeping of the integration: usable while the pump is offline.
+        return True
+
+    def _extra_attributes(self) -> dict[str, Any]:
+        """Attributes of the entity, besides channel and reef_role."""
+        return {}
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:  # type: ignore[reportIncompatibleVariableOverride]
+        attributes = {**self._extra_attributes(), "reef_role": self.translation_key}
+        if self._channel:
+            attributes["channel"] = self._channel
+        return attributes
+
+    @callback
+    def _on_store_change(self) -> None:
+        self.async_write_ha_state()
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self._unsub = self._doser_store.async_add_listener(
+            self._did, self._on_store_change
         )
 
     async def async_will_remove_from_hass(self) -> None:

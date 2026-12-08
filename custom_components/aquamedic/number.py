@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from homeassistant.components.number import (
     NumberDeviceClass,
@@ -13,7 +13,7 @@ from homeassistant.components.number import (
     NumberMode,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EntityCategory, UnitOfTime
+from homeassistant.const import EntityCategory, UnitOfTime, UnitOfVolume
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -25,7 +25,8 @@ from .const import (
 )
 from .coordinator import AquaMedicCoordinator
 from .doser import CHANNEL_COUNT, channel_count, channels_of, interval_attr
-from .entity import AquaMedicEntity, AquaMedicMaintenanceEntity
+from .doser_stock import MAX_CONTAINER_ML, MAX_STOCK_ALERT_DAYS
+from .entity import AquaMedicDoserEntity, AquaMedicEntity, AquaMedicMaintenanceEntity
 from .maintenance import MaintenanceTask, get_store, tasks_for_device
 
 _LOGGER = logging.getLogger(__name__)
@@ -50,6 +51,9 @@ class AquaMedicNumberDescription(NumberEntityDescription):
     # EcoDrift / SmartDrift firmware ignores a write that changes only the
     # flow; the app always sends the frequency along with it.
     companion_attr: str = ""
+    # Channel of a dosing pump the number belongs to (0: the whole device),
+    # published as the `channel` attribute (see switch.py).
+    channel: int = 0
 
 
 NUMBER_DESCRIPTIONS: tuple[AquaMedicNumberDescription, ...] = (
@@ -183,6 +187,7 @@ def reefdoser_number_descriptions(
                 key=f"doser_interval_{channel}",
                 translation_key="doser_interval",
                 translation_placeholders={"channel": str(channel)},
+                channel=channel,
                 attr=interval_attr(channel),
                 native_min_value=0,
                 native_max_value=30,
@@ -227,6 +232,14 @@ async def async_setup_entry(
             descs = DC_SKIMMER_NUMBER_DESCRIPTIONS
         elif channels := channel_count(dev.product_key, dev.attrs):
             descs = reefdoser_number_descriptions(channels)
+            entities.append(AquaMedicDoserStockAlertNumber(coordinator, did))
+            for channel in channels_of(channels):
+                entities.append(
+                    AquaMedicDoserContainerSizeNumber(coordinator, did, channel)
+                )
+                entities.append(
+                    AquaMedicDoserContainerVolumeNumber(coordinator, did, channel)
+                )
         else:
             continue
         for desc in descs:
@@ -270,6 +283,12 @@ class AquaMedicNumberEntity(AquaMedicEntity, NumberEntity):  # type: ignore[misc
     def native_value(self) -> float | None:  # type: ignore[reportIncompatibleVariableOverride]
         val = self._gizwits_value(self._desc.attr)
         return float(val) if val is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:  # type: ignore[reportIncompatibleVariableOverride]
+        if not self._desc.channel:
+            return None
+        return {"channel": self._desc.channel, "reef_role": self._desc.translation_key}
 
     async def async_set_native_value(self, value: float) -> None:
         payload = {self._desc.attr: int(value)}
@@ -345,3 +364,87 @@ class AquaMedicMaintenanceIntervalNumber(AquaMedicMaintenanceEntity, NumberEntit
         """Persist the slider value as days (converted from the display unit)."""
         days = round(value) * self._unit_factor
         await self._store.async_set_interval(self._did, self._task.key, days)
+
+
+# ── Reefdoser stock (kept by the integration, see doser_stock.py) ────────────
+
+
+class AquaMedicDoserContainerSizeNumber(AquaMedicDoserEntity, NumberEntity):  # type: ignore[misc]
+    """Size of a full bottle on a Reefdoser channel, in ml."""
+
+    _attr_device_class = NumberDeviceClass.VOLUME
+    _attr_native_unit_of_measurement = UnitOfVolume.MILLILITERS
+    _attr_native_min_value = 0
+    _attr_native_max_value = MAX_CONTAINER_ML
+    _attr_native_step = 1
+    _attr_mode = NumberMode.BOX
+    _attr_icon = "mdi:bottle-tonic-outline"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    _attr_translation_key = "doser_container_size"
+
+    def __init__(
+        self, coordinator: AquaMedicCoordinator, did: str, channel: int
+    ) -> None:
+        super().__init__(coordinator, did, channel)
+
+    @property
+    def native_value(self) -> float:  # type: ignore[reportIncompatibleVariableOverride]
+        return float(self._stock.container_size)
+
+    async def async_set_native_value(self, value: float) -> None:
+        self._doser_store.set_container_size(self._did, self._channel, int(value))
+
+
+class AquaMedicDoserContainerVolumeNumber(AquaMedicDoserEntity, NumberEntity):  # type: ignore[misc]
+    """Volume left in the bottle of a Reefdoser channel, in ml.
+
+    Taken down every minute by the doses of the table; set it again when the
+    bottle is refilled or changed.
+    """
+
+    _attr_device_class = NumberDeviceClass.VOLUME
+    _attr_native_unit_of_measurement = UnitOfVolume.MILLILITERS
+    _attr_native_min_value = 0
+    _attr_native_max_value = MAX_CONTAINER_ML
+    _attr_native_step = 1
+    _attr_mode = NumberMode.BOX
+    _attr_icon = "mdi:cup-water"
+
+    _attr_translation_key = "doser_container_volume"
+
+    def __init__(
+        self, coordinator: AquaMedicCoordinator, did: str, channel: int
+    ) -> None:
+        super().__init__(coordinator, did, channel)
+
+    @property
+    def native_value(self) -> float:  # type: ignore[reportIncompatibleVariableOverride]
+        return round(self._stock.container_volume, 1)
+
+    async def async_set_native_value(self, value: float) -> None:
+        self._doser_store.set_container_volume(self._did, self._channel, value)
+
+
+class AquaMedicDoserStockAlertNumber(AquaMedicDoserEntity, NumberEntity):  # type: ignore[misc]
+    """Days of supplement left below which the heads of a Reefdoser warn."""
+
+    _attr_native_unit_of_measurement = UnitOfTime.DAYS
+    _attr_native_min_value = 0
+    _attr_native_max_value = MAX_STOCK_ALERT_DAYS
+    _attr_native_step = 1
+    _attr_mode = NumberMode.BOX
+    _attr_icon = "mdi:calendar-alert"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    _attr_translation_key = "doser_stock_alert_days"
+
+    def __init__(self, coordinator: AquaMedicCoordinator, did: str) -> None:
+        super().__init__(coordinator, did)
+
+    @property
+    def native_value(self) -> float:  # type: ignore[reportIncompatibleVariableOverride]
+        return float(self._doser_store.stock_alert_days(self._did))
+
+    async def async_set_native_value(self, value: float) -> None:
+        self._doser_store.set_stock_alert_days(self._did, int(value))

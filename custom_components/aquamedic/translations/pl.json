@@ -151,6 +151,12 @@
       },
       "calibration": {
         "name": "Kalibracja"
+      },
+      "doser_stock_monitoring": {
+        "name": "Monitorowanie zapasu kanału {channel}"
+      },
+      "catalog_auto_update": {
+        "name": "Automatyczna aktualizacja"
       }
     },
     "select": {
@@ -195,6 +201,12 @@
           "channel_3": "Kanał 3",
           "channel_4": "Kanał 4",
           "channel_5": "Kanał 5"
+        }
+      },
+      "doser_supplement": {
+        "name": "Suplement kanału {channel}",
+        "state": {
+          "none": "Brak"
         }
       }
     },
@@ -255,6 +267,15 @@
       },
       "calibration_amount": {
         "name": "Ilość kalibracji"
+      },
+      "doser_container_size": {
+        "name": "Pojemność butelki kanału {channel}"
+      },
+      "doser_container_volume": {
+        "name": "Pozostały suplement kanału {channel}"
+      },
+      "doser_stock_alert_days": {
+        "name": "Alert zapasu"
       }
     },
     "binary_sensor": {
@@ -293,6 +314,15 @@
       },
       "calibration_time": {
         "name": "Czas kalibracji"
+      },
+      "doser_remaining_days": {
+        "name": "Pozostałe dni kanału {channel}"
+      },
+      "doser_dosed_today": {
+        "name": "Dozowano dziś kanał {channel}"
+      },
+      "doser_doses_today": {
+        "name": "Dawki dziś kanał {channel}"
       }
     }
   },
@@ -328,6 +358,17 @@
           "description": "Lista dawek (maksymalnie 24), każda z time (HH:MM lub minuty od północy) i amount_ml (pełne ml). Pusta lista czyści program. Dwie dawki nie mogą przypadać na tę samą minutę."
         }
       }
+    }
+  },
+  "exceptions": {
+    "catalog_unknown": {
+      "message": "Katalog suplementów nie został jeszcze sprawdzony."
+    },
+    "catalog_incompatible": {
+      "message": "Katalog suplementów {version} wymaga wersji {minimum} integracji lub nowszej."
+    },
+    "catalog_install_failed": {
+      "message": "Aktualizacja katalogu suplementów nie powiodła się: {error}"
     }
   }
 }

@@ -198,6 +198,12 @@
       },
       "calibration": {
         "name": "Calibration"
+      },
+      "doser_stock_monitoring": {
+        "name": "Suivi du stock canal {channel}"
+      },
+      "catalog_auto_update": {
+        "name": "Mise à jour automatique"
       }
     },
     "select": {
@@ -242,6 +248,12 @@
           "channel_3": "Canal 3",
           "channel_4": "Canal 4",
           "channel_5": "Canal 5"
+        }
+      },
+      "doser_supplement": {
+        "name": "Supplément canal {channel}",
+        "state": {
+          "none": "Aucun"
         }
       }
     },
@@ -302,6 +314,15 @@
       },
       "calibration_amount": {
         "name": "Quantité de calibration"
+      },
+      "doser_container_size": {
+        "name": "Taille du flacon canal {channel}"
+      },
+      "doser_container_volume": {
+        "name": "Supplément restant canal {channel}"
+      },
+      "doser_stock_alert_days": {
+        "name": "Alerte de stock"
       }
     },
     "binary_sensor": {
@@ -340,6 +361,15 @@
       },
       "calibration_time": {
         "name": "Durée de calibration"
+      },
+      "doser_remaining_days": {
+        "name": "Jours restants canal {channel}"
+      },
+      "doser_dosed_today": {
+        "name": "Dosé aujourd'hui canal {channel}"
+      },
+      "doser_doses_today": {
+        "name": "Doses aujourd'hui canal {channel}"
       }
     }
   },
@@ -375,6 +405,17 @@
           "description": "Liste des doses (24 au plus), chacune avec une heure (HH:MM ou minutes depuis minuit) et amount_ml (ml entiers). Une liste vide efface le programme. Deux doses ne peuvent pas avoir la même minute."
         }
       }
+    }
+  },
+  "exceptions": {
+    "catalog_unknown": {
+      "message": "Le catalogue des suppléments n'a pas encore été vérifié."
+    },
+    "catalog_incompatible": {
+      "message": "Le catalogue des suppléments {version} nécessite la version {minimum} de l'intégration ou plus récente."
+    },
+    "catalog_install_failed": {
+      "message": "Échec de la mise à jour du catalogue des suppléments : {error}"
     }
   }
 }

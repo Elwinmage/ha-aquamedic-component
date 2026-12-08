@@ -94,6 +94,9 @@ def _make_mock_coordinator(data: dict | None = None) -> MagicMock:
     coord = MagicMock()
     coord.async_config_entry_first_refresh = AsyncMock()
     coord.data = data or {}
+    # No dosing pump: nothing to stop nor to flush on unload
+    coord.doser_tracker = None
+    coord.doser_store = None
     return coord
 
 
@@ -347,7 +350,7 @@ async def test_async_setup_registers_services(hass):
 async def test_unloading_the_last_entry_removes_services(hass):
     entry = _make_real_entry(hass)
     await async_setup(hass, {})
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = MagicMock()
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = _make_mock_coordinator()
 
     with patch(
         "homeassistant.config_entries.ConfigEntries.async_unload_platforms",
@@ -362,8 +365,8 @@ async def test_unloading_the_last_entry_removes_services(hass):
 async def test_unloading_one_of_two_entries_keeps_services(hass):
     entry = _make_real_entry(hass)
     await async_setup(hass, {})
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = MagicMock()
-    hass.data[DOMAIN]["other-entry"] = MagicMock()
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = _make_mock_coordinator()
+    hass.data[DOMAIN]["other-entry"] = _make_mock_coordinator()
 
     with patch(
         "homeassistant.config_entries.ConfigEntries.async_unload_platforms",

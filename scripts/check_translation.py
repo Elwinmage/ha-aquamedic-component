@@ -144,6 +144,12 @@ def pump_role_options() -> list[str]:
     return []
 
 
+# Entities of the supplements catalog, declared in catalog_runtime.py (a copy
+# of the reeftech-catalog client, which also holds entities of platforms the
+# integration does not use for it).
+CATALOG_KEYS: dict[str, set[str]] = {"switch": {"catalog_auto_update"}}
+
+
 def expected_keys() -> dict[str, set[str]]:
     """Build the full {platform: {translation_key}} expectation."""
     expected: dict[str, set[str]] = {
@@ -154,6 +160,9 @@ def expected_keys() -> dict[str, set[str]]:
         path = os.path.join(BASE_PATH, filename)
         if os.path.exists(path):
             expected[section] |= literal_translation_keys(path)
+
+    for section, keys in CATALOG_KEYS.items():
+        expected[section] |= keys
 
     for tk, unit in maintenance_tasks():
         expected["button"].add(tk)

@@ -320,6 +320,14 @@ data:
 | **Czas kalibracji** | Czas kalibracji zgłaszany przez pompę, w sekundach (diagnostyka) |
 | **Obwód otwarty** / **Błąd komunikacji UART** | Alarmy (diagnostyka) |
 | **Odśwież** | Wymusza natychmiastowe odświeżenie |
+| **Suplement kanału 1–5** | Suplement głowicy, wybrany z katalogu suplementów (`none`: pusta głowica). Atrybut `supplement` opisuje go dla karty |
+| **Pojemność butelki kanału 1–5** / **Pozostały suplement kanału 1–5** | Pojemność pełnej butelki i pozostała objętość, w ml. Pozostała objętość maleje z dawkami programu; ustawić ponownie po napełnieniu |
+| **Monitorowanie zapasu kanału 1–5** | Śledzi zapas głowicy (poziom, pozostałe dni, alert) (konfiguracja) |
+| **Alert zapasu** | Liczba pozostałych dni, poniżej której głowica ostrzega (konfiguracja) |
+| **Pozostałe dni** / **Dozowano dziś** / **Dawki dziś kanału 1–5** | Dni, na które wystarczy butelka (atrybut `low`: poniżej alertu), objętość i liczba dawek programu, które już dziś minęły |
+| **Katalog suplementów** / **Automatyczna aktualizacja** | Wersja katalogu suplementów ([reeftech-catalog](https://github.com/Elwinmage/reeftech-catalog)) i jego automatyczna aktualizacja (na koncie z pompą dozującą) |
+
+> Pompa nie wie, co dozuje, i nie liczy dawek: suplement, butelkę i zapas prowadzi integracja, która co minutę odejmuje od każdej butelki to, co przewidział program (pompa i program kanału włączone). Przy interwale planowana objętość jest rozkładana na wszystkie dni. To wyświetla [ha-reef-card](https://github.com/Elwinmage/ha-reef-card) w widoku Reefdoser, jak dla ReefDose.
 
 #### Program dozowania
 
@@ -456,6 +464,8 @@ Symulator Gizwits (`scripts/gizwits_simulator.py`) pozwala testować integrację
 | `lan_ips` | Opcjonalne, we wpisie `devices`: jeden adres na urządzenie wpisu, po kolei. Urządzenie odpowiada wtedy także w sieci lokalnej jak prawdziwa pompa (UDP 12414, TCP 12416). Każdy adres jest dodawany do interfejsu i usuwany przy zamknięciu: wybierz wolne adresy (adresy z `127.0.0.0/8` nie wymagają konfiguracji). Z `"lan_udp": false` obok urządzenia wpisu ignorują wykrywanie i przedstawiają się tylko przez informacje o module |
 
 Uruchomienie: `sudo python3 scripts/gizwits_simulator.py` (root wymagany do dodania wirtualnego IP).
+
+Aby wypróbować same pompy dozujące, `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` uruchamia Reefdoser EVO 5 i EVO 3 (EVO 3 także w sieci lokalnej, pod `127.0.0.13`), bez roota, bo używa tylko adresów pętli zwrotnej. Każdy kanał ma inny program demonstracyjny (kilka dawek dziennie, wyłączony program, interwał), zegar pompy podąża za czasem, a wyłączenie kalibracji podaje, jak długo trwała (`time1`).
 
 Aby przetestować tryb lokalny, wpisz adresy z `lan_ips` w polu **Adresy pomp w sieci lokalnej** (opcje integracji) albo, bez żadnego konta, dodaj integrację przez **Tylko sieć lokalna, bez konta** (plik-flaga symulatora nie jest do tego potrzebny). Obie strony mają wspólny stan: zmiana wykonana przez chmurę jest widoczna lokalnie i odwrotnie. Dawny `dc_runner` nie ma strony lokalnej.
 

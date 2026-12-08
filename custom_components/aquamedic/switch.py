@@ -17,6 +17,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .catalog_runtime import catalog_entities
 from .const import (
     DC_RUNNER_PRODUCT_KEY,
     DC_SKIMMER_PRODUCT_KEY,
@@ -26,6 +27,7 @@ from .const import (
 from .coordinator import AquaMedicCoordinator
 from .doser import CHANNEL_COUNT, channel_count, channels_of, run_attr, timer_attr
 from .entity import (
+    AquaMedicDoserEntity,
     AquaMedicEntity,
     AquaMedicMaintenanceEntity,
     build_device_info,
@@ -45,6 +47,10 @@ class AquaMedicSwitchDescription(SwitchEntityDescription):
     attr: str = ""
     icon_off: str = ""
     kind: _SwitchKind = _SwitchKind.GIZWITS
+    # Channel of a dosing pump the switch belongs to (0: the whole device).
+    # Published as the `channel` attribute: the per-channel switches share
+    # one translation key, so the card needs it to tell the heads apart.
+    channel: int = 0
 
 
 SWITCH_DESCRIPTIONS: tuple[AquaMedicSwitchDescription, ...] = (
@@ -182,6 +188,7 @@ def reefdoser_switch_descriptions(
                 key=f"doser_run_{channel}",
                 translation_key="doser_run",
                 translation_placeholders={"channel": str(channel)},
+                channel=channel,
                 attr=run_attr(channel),
                 icon="mdi:eyedropper-variant",
                 icon_off="mdi:eyedropper",
@@ -193,6 +200,7 @@ def reefdoser_switch_descriptions(
                 key=f"doser_timer_{channel}",
                 translation_key="doser_timer",
                 translation_placeholders={"channel": str(channel)},
+                channel=channel,
                 attr=timer_attr(channel),
                 icon="mdi:timer",
                 icon_off="mdi:timer-off",
@@ -222,6 +230,10 @@ async def async_setup_entry(
             descs = DC_SKIMMER_SWITCH_DESCRIPTIONS
         elif channels := channel_count(dev.product_key, dev.attrs):
             descs = reefdoser_switch_descriptions(channels)
+            entities.extend(
+                AquaMedicDoserMonitoringSwitch(coordinator, did, channel)
+                for channel in channels_of(channels)
+            )
         else:
             continue
         for desc in descs:
@@ -233,6 +245,8 @@ async def async_setup_entry(
         role = get_store(coordinator).get_role(did)
         for task in tasks_for_device(dev.product_key, role):
             entities.append(AquaMedicMaintenanceNotifySwitch(coordinator, did, task))
+    # Automatic update of the supplements catalog, on the entry hosting it
+    entities.extend(catalog_entities(hass, entry, DOMAIN, "switch"))  # type: ignore[arg-type]
     async_add_entities(entities)
 
 
@@ -272,6 +286,12 @@ class AquaMedicSwitchEntity(AquaMedicEntity, SwitchEntity):  # type: ignore[misc
         if self.is_on:
             return self._desc.icon or None
         return self._desc.icon_off or self._desc.icon or None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:  # type: ignore[reportIncompatibleVariableOverride]
+        if not self._desc.channel:
+            return None
+        return {"channel": self._desc.channel, "reef_role": self._desc.translation_key}
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self.coordinator.async_control(self._did, {self._desc.attr: 1})
@@ -411,3 +431,34 @@ class AquaMedicMaintenanceNotifySwitch(AquaMedicMaintenanceEntity, SwitchEntity)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._store.async_set_notify(self._did, self._task.key, False)
+
+
+# ── Reefdoser stock monitoring (kept by the integration) ──────────────────────
+
+
+class AquaMedicDoserMonitoringSwitch(AquaMedicDoserEntity, SwitchEntity):  # type: ignore[misc]
+    """Whether the stock of a Reefdoser channel is followed.
+
+    On, the card shows the bottle level and the days left, and warns when the
+    supplement runs low; the volume is taken down either way.
+    """
+
+    _attr_icon = "mdi:bottle-tonic-skull-outline"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    _attr_translation_key = "doser_stock_monitoring"
+
+    def __init__(
+        self, coordinator: AquaMedicCoordinator, did: str, channel: int
+    ) -> None:
+        super().__init__(coordinator, did, channel)
+
+    @property
+    def is_on(self) -> bool:  # type: ignore[reportIncompatibleVariableOverride]
+        return self._stock.monitoring
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self._doser_store.set_monitoring(self._did, self._channel, True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self._doser_store.set_monitoring(self._did, self._channel, False)

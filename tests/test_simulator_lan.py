@@ -212,8 +212,9 @@ def test_an_unreadable_value_is_reported_as_zero():
 def test_the_simulator_understands_a_write_of_the_integration(device_type, changes):
     device = sim.VirtualDevice(device_type, 0)
     schema = _schema(device)
-    before = dict(device.attrs)
     flags, data = schema.encode_write(device.lan_status(), changes)
+    # After the status read: a dosing pump sets its clock on it
+    before = dict(device.attrs)
     assert device.layout.decode_write(flags, data) == changes
     device.update_attrs(device.layout.decode_write(flags, data))
     # Only what was written has changed.

@@ -1,0 +1,10 @@
+{
+  "username": "test@aquamedic.com",
+  "password": "password123",
+  "virtual_ip": "127.0.0.1",
+  "port": 8080,
+  "devices": [
+    { "type": "reefdoser", "count": 1 },
+    { "type": "reefdoser3", "count": 1, "lan_ips": ["127.0.0.13"] }
+  ]
+}

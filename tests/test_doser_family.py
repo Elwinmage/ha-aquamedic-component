@@ -123,7 +123,8 @@ async def test_switches(hass, evo3_coordinator):
     added = await _setup(switch_setup, hass, evo3_coordinator)
     ids = {e.unique_id for e in added}
     # power + calibration + 3 manual runs + 3 schedule switches
-    assert len(added) == 8
+    # + 3 stock monitoring switches
+    assert len(added) == 11
     assert f"{EVO3_DID}_doser_run_3" in ids
     assert f"{EVO3_DID}_doser_timer_3" in ids
     assert f"{EVO3_DID}_doser_run_4" not in ids
@@ -131,11 +132,13 @@ async def test_switches(hass, evo3_coordinator):
 
 async def test_numbers(hass, evo3_coordinator):
     added = await _setup(number_setup, hass, evo3_coordinator)
-    assert len(added) == 4  # 3 intervals + calibration amount
+    # 3 intervals + calibration amount + stock alert + 3 sizes + 3 volumes
+    assert len(added) == 11
 
 
 async def test_the_calibration_channel_offers_three_channels(hass, evo3_coordinator):
-    (select,) = await _setup(select_setup, hass, evo3_coordinator)
+    *supplements, select = await _setup(select_setup, hass, evo3_coordinator)
+    assert len(supplements) == 3
     assert select.options == ["channel_1", "channel_2", "channel_3"]
     assert select.current_option == "channel_2"
 
@@ -150,7 +153,16 @@ async def test_binary_sensors_and_button(hass, evo3_coordinator):
 async def test_schedule_sensors(hass, evo3_coordinator):
     added = await _setup(sensor_setup, hass, evo3_coordinator)
     assert {e.unique_id for e in added} == {
-        *(f"{EVO3_DID}_doser_schedule_{c}" for c in (1, 2, 3)),
+        *(
+            f"{EVO3_DID}_{key}_{c}"
+            for c in (1, 2, 3)
+            for key in (
+                "doser_schedule",
+                "doser_remaining_days",
+                "doser_dosed_today",
+                "doser_doses_today",
+            )
+        ),
         f"{EVO3_DID}_calibration_time",
     }
 

@@ -132,7 +132,8 @@ def test_device_info_uses_the_model(doser_coordinator):
 async def test_switch_setup(hass, doser_coordinator):
     added = await _setup(switch_setup, hass, doser_coordinator)
     # power + calibration + 5 manual runs + 5 schedule switches
-    assert len(added) == 12
+    # + 5 stock monitoring switches
+    assert len(added) == 17
     assert {e.unique_id for e in added} >= {
         f"{DOSER_DID}_power",
         f"{DOSER_DID}_calibration",
@@ -143,13 +144,18 @@ async def test_switch_setup(hass, doser_coordinator):
 
 async def test_number_setup(hass, doser_coordinator):
     added = await _setup(number_setup, hass, doser_coordinator)
-    assert len(added) == 6  # 5 intervals + calibration amount
+    # 5 intervals + calibration amount + stock alert + 5 bottle sizes
+    # + 5 volumes left
+    assert len(added) == 17
 
 
 async def test_select_setup(hass, doser_coordinator):
     added = await _setup(select_setup, hass, doser_coordinator)
     # No pump role select: the doser is not a DC Runner.
-    assert [e.unique_id for e in added] == [f"{DOSER_DID}_calibration_channel"]
+    assert [e.unique_id for e in added] == [
+        *(f"{DOSER_DID}_doser_supplement_{c}" for c in range(1, 6)),
+        f"{DOSER_DID}_calibration_channel",
+    ]
 
 
 async def test_binary_sensor_setup(hass, doser_coordinator):
@@ -168,7 +174,16 @@ async def test_button_setup(hass, doser_coordinator):
 async def test_sensor_setup(hass, doser_coordinator):
     added = await _setup(sensor_setup, hass, doser_coordinator)
     assert {e.unique_id for e in added} == {
-        *(f"{DOSER_DID}_doser_schedule_{c}" for c in range(1, 6)),
+        *(
+            f"{DOSER_DID}_{key}_{c}"
+            for c in range(1, 6)
+            for key in (
+                "doser_schedule",
+                "doser_remaining_days",
+                "doser_dosed_today",
+                "doser_doses_today",
+            )
+        ),
         f"{DOSER_DID}_calibration_time",
     }
 

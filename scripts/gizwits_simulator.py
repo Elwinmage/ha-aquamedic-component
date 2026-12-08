@@ -21,7 +21,12 @@ integration talks to.
 Usage:
     sudo python3 gizwits_simulator.py [-c config.json]
 
-    sudo is required to bind a virtual IP on eth0.
+    sudo is required to bind a virtual IP on eth0. A config on loopback
+    addresses only runs without it, like gizwits_sim_config_evo.json (one
+    Reefdoser EVO 5 and one EVO 3, the EVO 3 also on the local network):
+
+        python3 gizwits_simulator.py -c gizwits_sim_config_evo.json
+
     Default config file: gizwits_sim_config.json (same directory as script).
 
 Config format (gizwits_sim_config.json):
@@ -123,6 +128,14 @@ PRODUCT_KEYS: dict[str, str] = {
     "reefdoser": REEFDOSER_EVO5_PRODUCT_KEY,
     "reefdoser3": REEFDOSER_EVO3_PRODUCT_KEY,
     "reefdoser1": REEFDOSER_EVO1_SIM_PRODUCT_KEY,
+}
+
+# Name of the devices in the bindings ("Aqua Medic <label> #<n>"), when the
+# type name alone does not tell the model
+DEVICE_LABELS: dict[str, str] = {
+    "reefdoser": "Reefdoser EVO 5",
+    "reefdoser3": "Reefdoser EVO 3",
+    "reefdoser1": "Reefdoser EVO 1",
 }
 
 PRODUCT_NAMES: dict[str, str] = {
@@ -257,20 +270,31 @@ def _dose_table(doses: list[tuple[int, int, int]]) -> str:
     return raw.hex()
 
 
+# Demo program of each channel: (doses, schedule on, interval). Every channel
+# shows something different on the card: several doses a day, a channel
+# whose schedule is off, a channel dosing every other day.
+REEFDOSER_DEMO_CHANNELS: list[tuple[list[tuple[int, int, int]], bool, int]] = [
+    ([(8, 0, 5), (20, 0, 5)], True, 0),
+    ([(hour, 30, 2) for hour in range(0, 24, 3)], True, 0),
+    ([(10, 0, 12)], True, 0),
+    ([(12, 0, 3), (18, 0, 3)], False, 0),
+    ([(9, 0, 1), (21, 0, 1)], True, 1),
+]
+
+
 def _default_attrs_reefdoser(channels: int = 5) -> dict[str, Any]:
     """Initial attribute state for a Reefdoser (EVO 5 by default)."""
+    demo = REEFDOSER_DEMO_CHANNELS[:channels]
     attrs: dict[str, Any] = {"switch": 1}
     for ch in range(1, channels + 1):
         attrs[f"channe{ch}"] = 0
-    for ch in range(1, channels + 1):
-        attrs[f"Timer{ch}ON"] = 1 if ch == 1 else 0
+    for ch, (_doses, timer_on, _interval) in enumerate(demo, start=1):
+        attrs[f"Timer{ch}ON"] = 1 if timer_on else 0
     attrs.update({"CALSW": 0, "CALSet": 0})
-    for ch in range(1, channels + 1):
-        attrs[f"IntervalT{ch}"] = 0
+    for ch, (_doses, _timer_on, interval) in enumerate(demo, start=1):
+        attrs[f"IntervalT{ch}"] = interval
     attrs["Calib1"] = 50
-    for ch in range(1, channels + 1):
-        # Channel 1 carries a small demo program, the others are empty.
-        doses = [(8, 0, 5), (20, 0, 5)] if ch == 1 else []
+    for ch, (doses, _timer_on, _interval) in enumerate(demo, start=1):
         attrs[f"CH{ch}SWTime"] = _dose_table(doses)
     attrs.update(
         {
@@ -282,6 +306,24 @@ def _default_attrs_reefdoser(channels: int = 5) -> dict[str, Any]:
         }
     )
     return attrs
+
+
+def reefdoser_clock(now: time.struct_time) -> dict[str, str]:
+    """YMDData / HMSData of a pump whose clock reads `now`.
+
+    YMDData: century, year in the century, month, day; HMSData: an empty
+    byte, then hour, minute, second (one byte each, hex encoded).
+    """
+    year = now.tm_year
+    return {
+        "YMDData": bytes([year // 100, year % 100, now.tm_mon, now.tm_mday]).hex(),
+        "HMSData": bytes([0, now.tm_hour, now.tm_min, now.tm_sec]).hex(),
+    }
+
+
+# time1: seconds the pump took to dose the calibration amount (10 to 250)
+REEFDOSER_CALIBRATION_MIN_S = 10
+REEFDOSER_CALIBRATION_MAX_S = 250
 
 
 def _default_attrs_reefdoser3() -> dict[str, Any]:
@@ -671,7 +713,11 @@ class VirtualDevice:
         self.did = f"{device_type[:4].upper()}-{str(stable)[:8].upper()}"
         self.product_key = PRODUCT_KEYS[device_type]
         self.product_name = PRODUCT_NAMES[device_type]
-        self.alias = f"Aqua Medic {device_type.replace('_', ' ').title()} #{index + 1}"
+        label = DEVICE_LABELS.get(device_type, device_type.replace("_", " ").title())
+        self.alias = f"Aqua Medic {label} #{index + 1}"
+        # Dosing pump: its clock follows the time, its calibration is timed
+        self.is_doser = device_type.startswith("reefdoser")
+        self._calibration_started: float | None = None
         self.is_online = True
         self.attrs: dict[str, Any] = DEFAULT_ATTRS[device_type]()
         self.updated_at = int(time.time())
@@ -704,9 +750,38 @@ class VirtualDevice:
             "mac": f"AA:BB:CC:{self.did[:2]}:{self.did[2:4]}:{self.did[4:6]}",
         }
 
+    def _tick(self) -> None:
+        """Bring the clock of a dosing pump to the current time (lock held)."""
+        if self.is_doser:
+            self.attrs.update(reefdoser_clock(time.localtime()))
+
+    def _calibration(self, value: Any) -> None:
+        """Time a calibration of a dosing pump (lock held).
+
+        Switching CALSW on starts the pump on the calibration channel;
+        switching it off once the amount is in the cylinder stops it, and
+        time1 then reports how long it ran, as the pump does.
+        """
+        running = bool(int(value))
+        if running and self._calibration_started is None:
+            self._calibration_started = time.monotonic()
+            log.info("  [%s] calibration started", self.alias)
+        elif not running and self._calibration_started is not None:
+            elapsed = round(time.monotonic() - self._calibration_started)
+            self._calibration_started = None
+            self.attrs["time1"] = min(
+                max(elapsed, REEFDOSER_CALIBRATION_MIN_S), REEFDOSER_CALIBRATION_MAX_S
+            )
+            log.info(
+                "  [%s] calibration stopped: time1 → %s s",
+                self.alias,
+                self.attrs["time1"],
+            )
+
     def to_latest(self) -> dict:
         """Return the device data representation for /app/devdata/<did>/latest."""
         with self.lock:
+            self._tick()
             return {
                 "did": self.did,
                 "attr": dict(self.attrs),
@@ -718,6 +793,8 @@ class VirtualDevice:
         with self.lock:
             for key, value in attrs.items():
                 if key in self.attrs:
+                    if self.is_doser and key == "CALSW":
+                        self._calibration(value)
                     self.attrs[key] = value
                     log.info("  [%s] %s → %s", self.alias, key, value)
                 else:
@@ -730,6 +807,7 @@ class VirtualDevice:
         """Status block the pump reports on the local network."""
         assert self.layout is not None
         with self.lock:
+            self._tick()
             return self.layout.encode(self.attrs)
 
     def lan_module_info(self) -> bytes:
@@ -1280,6 +1358,18 @@ def remove_virtual_ip(ip: str, interface: str) -> None:
 # ── Entrypoint ────────────────────────────────────────────────────────────────
 
 
+def needs_root(config: dict) -> bool:
+    """Whether the config asks for an address to add to an interface.
+
+    127.0.0.1 for the cloud side and 127.x.y.z for the local side need no
+    setup, so such a config runs as a plain user.
+    """
+    addresses = [config.get("virtual_ip", "127.0.0.1")]
+    for entry in config.get("devices", []):
+        addresses.extend(entry.get("lan_ips", []))
+    return any(not address.startswith("127.") for address in addresses)
+
+
 def main() -> None:
     parser = OptionParser(usage="sudo %prog [-c <config_file>]", version="1.0.0")
     parser.add_option("-c", "--config", dest="config", help="Path to JSON config file")
@@ -1292,17 +1382,17 @@ def main() -> None:
     )
     (options, _) = parser.parse_args()
 
-    if os.geteuid() != 0:
-        print("ERROR: Must be run as root (needed to add virtual IP)")
-        parser.print_usage()
-        sys.exit(1)
-
     exec_dir = os.path.dirname(os.path.abspath(sys.argv[0]))
     conf_path = options.config or os.path.join(exec_dir, "gizwits_sim_config.json")
 
     log.info("Loading config from %s", conf_path)
     with open(conf_path, encoding="utf-8") as f:
         config = json.load(f)
+
+    if needs_root(config) and os.geteuid() != 0:
+        print("ERROR: Must be run as root (needed to add virtual IP)")
+        parser.print_usage()
+        sys.exit(1)
 
     virtual_ip = config.get("virtual_ip", "127.0.0.1")
     port = config.get("port", 8080)

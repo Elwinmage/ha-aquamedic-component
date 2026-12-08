@@ -320,6 +320,14 @@ data:
 | **Tempo di calibrazione** | Tempo di calibrazione riportato dalla pompa, in secondi (diagnostica) |
 | **Circuito aperto** / **Errore di comunicazione UART** | Allarmi (diagnostica) |
 | **Aggiorna** | Forza un aggiornamento immediato |
+| **Integratore canale 1–5** | Integratore della testa, scelto nel catalogo degli integratori (`none`: testa vuota). L'attributo `supplement` lo descrive per la scheda |
+| **Dimensione flacone canale 1–5** / **Integratore rimanente canale 1–5** | Dimensione di un flacone pieno e volume rimanente, in ml. Il volume rimanente scende con le dosi del programma; reimpostarlo quando si riempie il flacone |
+| **Monitoraggio scorte canale 1–5** | Segue le scorte della testa (livello, giorni rimanenti, avviso) (configurazione) |
+| **Avviso scorte** | Giorni di integratore rimanenti sotto i quali una testa avvisa (configurazione) |
+| **Giorni rimanenti** / **Dosato oggi** / **Dosi oggi canale 1–5** | Giorni che il flacone dura ancora (attributo `low`: sotto l'avviso), volume e numero di dosi del programma già passate oggi |
+| **Catalogo degli integratori** / **Aggiornamento automatico** | Versione del catalogo degli integratori ([reeftech-catalog](https://github.com/Elwinmage/reeftech-catalog)) e il suo aggiornamento automatico (sull'account con una pompa dosatrice) |
+
+> La pompa non sa cosa dosa e non conta alcuna dose: integratore, flacone e scorte sono tenuti dall'integrazione, che toglie ogni minuto da ogni flacone quanto previsto dal programma (pompa e programma del canale accesi). Con un intervallo, il volume previsto è ripartito su tutti i giorni. È quanto mostra la [ha-reef-card](https://github.com/Elwinmage/ha-reef-card) nella vista Reefdoser, come per una ReefDose.
 
 #### Programma di dosaggio
 
@@ -456,6 +464,8 @@ Un simulatore Gizwits (`scripts/gizwits_simulator.py`) consente di testare l'int
 | `lan_ips` | Facoltativo, in una voce di `devices`: un indirizzo per dispositivo della voce, in ordine. Il dispositivo risponde allora anche sulla rete locale come una pompa reale (UDP 12414, TCP 12416). Ogni indirizzo viene aggiunto all'interfaccia e rimosso all'uscita: scegli indirizzi liberi (quelli di `127.0.0.0/8` non richiedono configurazione). Con `"lan_udp": false` accanto, i dispositivi della voce ignorano la scoperta e dicono che cosa sono solo tramite le informazioni di modulo |
 
 Avvio: `sudo python3 scripts/gizwits_simulator.py` (root necessario per aggiungere l'IP virtuale).
+
+Per provare solo le pompe dosatrici, `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` avvia una Reefdoser EVO 5 e una EVO 3 (la EVO 3 anche sulla rete locale, in `127.0.0.13`), senza root perché usa solo indirizzi di loopback. Ogni canale ha un programma demo diverso (più dosi al giorno, un programma spento, un intervallo), l'orologio della pompa segue l'ora, e spegnere la calibrazione indica per quanto tempo ha girato (`time1`).
 
 Per provare la modalità locale, inserisci gli indirizzi di `lan_ips` in **Indirizzi delle pompe nella rete locale** (opzioni dell'integrazione) oppure, senza alcun account, aggiungi l'integrazione con **Solo rete locale, senza account** (per questo non serve il file-flag del simulatore). I due lati condividono lo stesso stato: una modifica fatta dal cloud si vede in locale, e viceversa. Il vecchio `dc_runner` non ha un lato locale.
 

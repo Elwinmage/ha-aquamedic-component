@@ -320,6 +320,14 @@ data:
 | **Tiempo de calibración** | Tiempo de calibración indicado por la bomba, en segundos (diagnóstico) |
 | **Circuito abierto** / **Fallo de comunicación UART** | Alertas (diagnóstico) |
 | **Actualizar** | Fuerza una actualización inmediata |
+| **Suplemento canal 1–5** | Suplemento del cabezal, elegido en el catálogo de suplementos (`none`: cabezal vacío). El atributo `supplement` lo describe para la tarjeta |
+| **Tamaño de la botella canal 1–5** / **Suplemento restante canal 1–5** | Tamaño de una botella llena y volumen restante, en ml. El volumen restante baja con las dosis del programa; volver a fijarlo al rellenar la botella |
+| **Seguimiento del stock canal 1–5** | Sigue el stock del cabezal (nivel, días restantes, alerta) (configuración) |
+| **Alerta de stock** | Días de suplemento restantes por debajo de los cuales un cabezal avisa (configuración) |
+| **Días restantes** / **Dosificado hoy** / **Dosis hoy canal 1–5** | Días que aún dura la botella (atributo `low`: por debajo de la alerta), volumen y número de dosis del programa ya pasadas hoy |
+| **Catálogo de suplementos** / **Actualización automática** | Versión del catálogo de suplementos ([reeftech-catalog](https://github.com/Elwinmage/reeftech-catalog)) y su actualización automática (en la cuenta con una dosificadora) |
+
+> La bomba no sabe lo que dosifica ni cuenta dosis: suplemento, botella y stock los lleva la integración, que resta cada minuto de cada botella lo previsto por el programa (bomba y programa del canal encendidos). Con un intervalo, el volumen previsto se reparte sobre todos los días. Es lo que muestra la [ha-reef-card](https://github.com/Elwinmage/ha-reef-card) en la vista Reefdoser, como para una ReefDose.
 
 #### Programa de dosificación
 
@@ -456,6 +464,8 @@ Un simulador de Gizwits (`scripts/gizwits_simulator.py`) permite probar la integ
 | `lan_ips` | Opcional, en una entrada de `devices`: una dirección por dispositivo de la entrada, en orden. El dispositivo responde entonces también en la red local como una bomba real (UDP 12414, TCP 12416). Cada dirección se añade a la interfaz y se retira al salir: elija direcciones libres (las de `127.0.0.0/8` no necesitan configuración). Con `"lan_udp": false` al lado, los dispositivos de la entrada ignoran el descubrimiento y solo dicen lo que son mediante su información de módulo |
 
 Ejecución: `sudo python3 scripts/gizwits_simulator.py` (se requiere root para añadir la IP virtual).
+
+Para probar solo las bombas dosificadoras, `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` lanza una Reefdoser EVO 5 y una EVO 3 (la EVO 3 también en la red local, en `127.0.0.13`), sin root ya que solo usa direcciones de bucle local. Cada canal lleva un programa de demostración distinto (varias dosis al día, un programa apagado, un intervalo), el reloj de la bomba sigue la hora, y apagar la calibración indica cuánto tiempo funcionó (`time1`).
 
 Para probar el modo local, indique las direcciones de `lan_ips` en **Direcciones de las bombas en la red local** (opciones de la integración) o, sin ninguna cuenta, añada la integración con **Solo red local, sin cuenta** (para ello no hace falta el archivo indicador del simulador). Ambos lados comparten un mismo estado: un cambio hecho por la nube se ve en local, y a la inversa. El antiguo `dc_runner` no tiene lado local.
 

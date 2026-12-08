@@ -14,6 +14,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory, UnitOfTime, UnitOfVolume
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import AquaMedicCoordinator
@@ -28,7 +29,14 @@ from .doser import (
     table_attr,
     timer_attr,
 )
-from .entity import AquaMedicEntity, ReefRoleMixin
+from .doser_stock import (
+    channel_doses,
+    channel_doses_now,
+    channel_interval,
+    days_left,
+    done_today,
+)
+from .entity import AquaMedicDoserEntity, AquaMedicEntity, ReefRoleMixin
 from .schedule import (
     SLOT_COUNT,
     ScheduleLayout,
@@ -69,10 +77,17 @@ async def async_setup_entry(
     entities: list[SensorEntity] = []
     for did, dev in (coordinator.data or {}).items():
         if channels := channel_count(dev.product_key, dev.attrs):
-            entities.extend(
-                AquaMedicDoserScheduleSensor(coordinator, did, channel)
-                for channel in channels_of(channels)
-            )
+            for channel in channels_of(channels):
+                entities.append(AquaMedicDoserScheduleSensor(coordinator, did, channel))
+                entities.append(
+                    AquaMedicDoserRemainingDaysSensor(coordinator, did, channel)
+                )
+                entities.append(
+                    AquaMedicDoserDosedTodaySensor(coordinator, did, channel)
+                )
+                entities.append(
+                    AquaMedicDoserDosesTodaySensor(coordinator, did, channel)
+                )
             entities.append(
                 AquaMedicDoserCalibrationTimeSensor(
                     coordinator, did, CALIBRATION_TIME_DESCRIPTION
@@ -268,3 +283,104 @@ class AquaMedicDoserCalibrationTimeSensor(AquaMedicEntity, SensorEntity):  # typ
     def native_value(self) -> int | None:  # type: ignore[reportIncompatibleVariableOverride]
         val = self._gizwits_value("time1")
         return int(val) if val is not None else None
+
+
+# ── Reefdoser stock and day (computed by the integration) ─────────────────────
+
+
+class AquaMedicDoserRemainingDaysSensor(AquaMedicDoserEntity, SensorEntity):  # type: ignore[misc]
+    """Whole days the bottle of a Reefdoser channel still lasts.
+
+    Unknown while the stock is not followed, the bottle size not set, or the
+    channel doses nothing. ``low`` tells whether it is under the stock alert
+    threshold of the pump.
+    """
+
+    _attr_native_unit_of_measurement = UnitOfTime.DAYS
+    _attr_icon = "mdi:calendar-clock"
+
+    _attr_translation_key = "doser_remaining_days"
+
+    def __init__(
+        self, coordinator: AquaMedicCoordinator, did: str, channel: int
+    ) -> None:
+        super().__init__(coordinator, did, channel)
+
+    @property
+    def native_value(self) -> int | None:  # type: ignore[reportIncompatibleVariableOverride]
+        stock = self._stock
+        if not stock.monitoring or not stock.container_size:
+            return None
+        return days_left(
+            stock.container_volume,
+            channel_doses(self._attrs, self._channel),
+            channel_interval(self._attrs, self._channel),
+        )
+
+    def _extra_attributes(self) -> dict[str, Any]:
+        days = self.native_value
+        return {
+            "low": days is not None
+            and days < self._doser_store.stock_alert_days(self._did)
+        }
+
+
+class AquaMedicDoserDosedTodaySensor(AquaMedicDoserEntity, SensorEntity):  # type: ignore[misc]
+    """Volume the table of a Reefdoser channel has dosed so far today, in ml.
+
+    Planned, not measured: the pump reports no dose done. Nothing while the
+    pump or the channel schedule is off. ``daily_dose`` is the volume of the
+    whole day.
+    """
+
+    _attr_device_class = SensorDeviceClass.VOLUME
+    _attr_native_unit_of_measurement = UnitOfVolume.MILLILITERS
+    _attr_icon = "mdi:cup-water"
+
+    _attr_translation_key = "doser_dosed_today"
+
+    def __init__(
+        self, coordinator: AquaMedicCoordinator, did: str, channel: int
+    ) -> None:
+        super().__init__(coordinator, did, channel)
+
+    def _doses(self) -> list[dict[str, Any]]:
+        return channel_doses(self._attrs, self._channel)
+
+    @property
+    def native_value(self) -> int:  # type: ignore[reportIncompatibleVariableOverride]
+        if not channel_doses_now(self._attrs, self._channel):
+            return 0
+        return done_today(self._doses(), dt_util.now())[0]
+
+    def _extra_attributes(self) -> dict[str, Any]:
+        return {"daily_dose": daily_total_ml(self._doses())}
+
+
+class AquaMedicDoserDosesTodaySensor(AquaMedicDoserEntity, SensorEntity):  # type: ignore[misc]
+    """Number of doses the table of a Reefdoser channel has given so far today.
+
+    Same reading as the volume dosed today. ``daily_doses`` is the number of
+    doses of the whole day.
+    """
+
+    _attr_icon = "mdi:counter"
+
+    _attr_translation_key = "doser_doses_today"
+
+    def __init__(
+        self, coordinator: AquaMedicCoordinator, did: str, channel: int
+    ) -> None:
+        super().__init__(coordinator, did, channel)
+
+    def _doses(self) -> list[dict[str, Any]]:
+        return channel_doses(self._attrs, self._channel)
+
+    @property
+    def native_value(self) -> int:  # type: ignore[reportIncompatibleVariableOverride]
+        if not channel_doses_now(self._attrs, self._channel):
+            return 0
+        return done_today(self._doses(), dt_util.now())[1]
+
+    def _extra_attributes(self) -> dict[str, Any]:
+        return {"daily_doses": len(self._doses())}
