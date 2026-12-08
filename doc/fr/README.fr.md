@@ -28,6 +28,7 @@ Contrôlez vos pompes Aqua Medic depuis Home Assistant via l'API cloud Gizwits.
 <table>
 <tr>
 <td><a href="https://www.youtube.com/watch?v=9Gh4YE6Ck9g"><img src="https://img.youtube.com/vi/9Gh4YE6Ck9g/0.jpg" alt="Démo Aqua Medic" width="300"/></a><br/><em>Démo Aqua Medic</em></td>
+<td><a href="https://www.youtube.com/watch?v=NVk8CmkF0Xc"><img src="https://img.youtube.com/vi/NVk8CmkF0Xc/0.jpg" alt="Démo Reefdoser EVO" width="300"/></a><br/><em>Démo Reefdoser EVO</em></td>
 </tr>
 </table>
 
@@ -57,7 +58,7 @@ Les projets ReefTech s'articulent entre eux : les intégrations font entrer votr
   <tr>
     <td><img src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/icon.png" width="64" alt="ha-aquamedic-component" /></td>
     <td>🌊<br /><b>ha-aquamedic-component</b><br /><i>(ce dépôt)</i></td>
-    <td>Pompes Aqua Medic via l'API cloud Gizwits : brasseurs EcoDrift et SmartDrift, pompes DC Runner de remontée et d'écumeur.</td>
+    <td>Pompes Aqua Medic via l'API cloud Gizwits : brasseurs EcoDrift et SmartDrift, pompes DC Runner de remontée et d'écumeur, pompes doseuses Reefdoser EVO 1, EVO 3 et EVO 5.</td>
     <td>ha-reef-card</td>
   </tr>
   <tr>
@@ -465,7 +466,7 @@ Un simulateur Gizwits (`scripts/gizwits_simulator.py`) permet de tester l'intég
 
 Lancement : `sudo python3 scripts/gizwits_simulator.py` (root requis pour ajouter l'IP virtuelle).
 
-Pour essayer les pompes doseuses seules, `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` lance une Reefdoser EVO 5 et une EVO 3 (l'EVO 3 aussi sur le réseau local, en `127.0.0.13`), sans root car elle n'utilise que des adresses de bouclage. Chaque canal a un programme de démo différent (plusieurs doses par jour, un programme arrêté, un intervalle), l'horloge de la pompe suit l'heure, et éteindre la calibration indique combien de temps elle a tourné (`time1`).
+Pour essayer les pompes doseuses seules, `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` lance une Reefdoser EVO 5, une EVO 3 et une EVO 1 (l'EVO 3 aussi sur le réseau local, en `127.0.0.13`), sans root car elle n'utilise que des adresses de bouclage. Chaque canal a un programme de démo différent (plusieurs doses par jour, un programme arrêté, un intervalle), l'horloge de la pompe suit l'heure, et éteindre la calibration indique combien de temps elle a tourné (`time1`).
 
 Pour tester le mode local, renseignez les adresses de `lan_ips` dans **Adresses des pompes sur le réseau local** (options de l'intégration) ou, sans aucun compte, ajoutez l'intégration avec **Réseau local uniquement, sans compte** (le fichier-drapeau du simulateur n'est pas nécessaire pour cela). Les deux côtés partagent le même état : un changement fait par le cloud se voit en local, et inversement. L'ancien `dc_runner` n'a pas de côté local.
 

@@ -28,6 +28,7 @@ Steruj pompami Aqua Medic z Home Assistant przez API chmury Gizwits.
 <table>
 <tr>
 <td><a href="https://www.youtube.com/watch?v=9Gh4YE6Ck9g"><img src="https://img.youtube.com/vi/9Gh4YE6Ck9g/0.jpg" alt="Demo Aqua Medic" width="300"/></a><br/><em>Demo Aqua Medic</em></td>
+<td><a href="https://www.youtube.com/watch?v=NVk8CmkF0Xc"><img src="https://img.youtube.com/vi/NVk8CmkF0Xc/0.jpg" alt="Demo Reefdoser EVO" width="300"/></a><br/><em>Demo Reefdoser EVO</em></td>
 </tr>
 </table>
 
@@ -57,7 +58,7 @@ Projekty ReefTech uzupełniają się: integracje wprowadzają sprzęt do Home As
   <tr>
     <td><img src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/icon.png" width="64" alt="ha-aquamedic-component" /></td>
     <td>🌊<br /><b>ha-aquamedic-component</b><br /><i>(to repozytorium)</i></td>
-    <td>Pompy Aqua Medic przez chmurowe API Gizwits: pompy cyrkulacyjne EcoDrift i SmartDrift, pompy DC Runner obiegowe i do odpieniacza.</td>
+    <td>Pompy Aqua Medic przez chmurowe API Gizwits: pompy cyrkulacyjne EcoDrift i SmartDrift, pompy DC Runner obiegowe i do odpieniacza, pompy dozujące Reefdoser EVO 1, EVO 3 i EVO 5.</td>
     <td>ha-reef-card</td>
   </tr>
   <tr>
@@ -465,7 +466,7 @@ Symulator Gizwits (`scripts/gizwits_simulator.py`) pozwala testować integrację
 
 Uruchomienie: `sudo python3 scripts/gizwits_simulator.py` (root wymagany do dodania wirtualnego IP).
 
-Aby wypróbować same pompy dozujące, `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` uruchamia Reefdoser EVO 5 i EVO 3 (EVO 3 także w sieci lokalnej, pod `127.0.0.13`), bez roota, bo używa tylko adresów pętli zwrotnej. Każdy kanał ma inny program demonstracyjny (kilka dawek dziennie, wyłączony program, interwał), zegar pompy podąża za czasem, a wyłączenie kalibracji podaje, jak długo trwała (`time1`).
+Aby wypróbować same pompy dozujące, `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` uruchamia Reefdoser EVO 5, EVO 3 i EVO 1 (EVO 3 także w sieci lokalnej, pod `127.0.0.13`), bez roota, bo używa tylko adresów pętli zwrotnej. Każdy kanał ma inny program demonstracyjny (kilka dawek dziennie, wyłączony program, interwał), zegar pompy podąża za czasem, a wyłączenie kalibracji podaje, jak długo trwała (`time1`).
 
 Aby przetestować tryb lokalny, wpisz adresy z `lan_ips` w polu **Adresy pomp w sieci lokalnej** (opcje integracji) albo, bez żadnego konta, dodaj integrację przez **Tylko sieć lokalna, bez konta** (plik-flaga symulatora nie jest do tego potrzebny). Obie strony mają wspólny stan: zmiana wykonana przez chmurę jest widoczna lokalnie i odwrotnie. Dawny `dc_runner` nie ma strony lokalnej.
 

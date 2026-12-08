@@ -28,6 +28,7 @@ Controle suas bombas Aqua Medic a partir do Home Assistant através da API cloud
 <table>
 <tr>
 <td><a href="https://www.youtube.com/watch?v=9Gh4YE6Ck9g"><img src="https://img.youtube.com/vi/9Gh4YE6Ck9g/0.jpg" alt="Demo Aqua Medic" width="300"/></a><br/><em>Demo Aqua Medic</em></td>
+<td><a href="https://www.youtube.com/watch?v=NVk8CmkF0Xc"><img src="https://img.youtube.com/vi/NVk8CmkF0Xc/0.jpg" alt="Demo Reefdoser EVO" width="300"/></a><br/><em>Demo Reefdoser EVO</em></td>
 </tr>
 </table>
 
@@ -57,7 +58,7 @@ Os projetos ReefTech encaixam-se entre si: as integrações trazem o seu equipam
   <tr>
     <td><img src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/icon.png" width="64" alt="ha-aquamedic-component" /></td>
     <td>🌊<br /><b>ha-aquamedic-component</b><br /><i>(este repositório)</i></td>
-    <td>Bombas Aqua Medic através da API cloud Gizwits: bombas de circulação EcoDrift e SmartDrift, bombas DC Runner de retorno e do escumador.</td>
+    <td>Bombas Aqua Medic através da API cloud Gizwits: bombas de circulação EcoDrift e SmartDrift, bombas DC Runner de retorno e do escumador, bombas doseadoras Reefdoser EVO 1, EVO 3 e EVO 5.</td>
     <td>ha-reef-card</td>
   </tr>
   <tr>
@@ -465,7 +466,7 @@ Um simulador Gizwits (`scripts/gizwits_simulator.py`) permite testar a integraç
 
 Execução: `sudo python3 scripts/gizwits_simulator.py` (root necessário para adicionar o IP virtual).
 
-Para testar só as bombas doseadoras, `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` arranca uma Reefdoser EVO 5 e uma EVO 3 (a EVO 3 também na rede local, em `127.0.0.13`), sem root porque só usa endereços de loopback. Cada canal tem um programa de demonstração diferente (várias doses por dia, um programa desligado, um intervalo), o relógio da bomba segue a hora, e desligar a calibração indica quanto tempo funcionou (`time1`).
+Para testar só as bombas doseadoras, `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` arranca uma Reefdoser EVO 5, uma EVO 3 e uma EVO 1 (a EVO 3 também na rede local, em `127.0.0.13`), sem root porque só usa endereços de loopback. Cada canal tem um programa de demonstração diferente (várias doses por dia, um programa desligado, um intervalo), o relógio da bomba segue a hora, e desligar a calibração indica quanto tempo funcionou (`time1`).
 
 Para testar o modo local, indique os endereços de `lan_ips` em **Endereços das bombas na rede local** (opções da integração) ou, sem qualquer conta, adicione a integração com **Apenas rede local, sem conta** (o ficheiro-sinalizador do simulador não é necessário para isso). Os dois lados partilham o mesmo estado: uma alteração feita pela nuvem vê-se localmente, e vice-versa. O antigo `dc_runner` não tem lado local.
 

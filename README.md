@@ -28,6 +28,7 @@ Control your Aqua Medic pumps from Home Assistant via the Gizwits cloud API.
 <table>
 <tr>
 <td><a href="https://www.youtube.com/watch?v=9Gh4YE6Ck9g"><img src="https://img.youtube.com/vi/9Gh4YE6Ck9g/0.jpg" alt="Aqua Medic demo" width="300"/></a><br/><em>Aqua Medic demo</em></td>
+<td><a href="https://www.youtube.com/watch?v=NVk8CmkF0Xc"><img src="https://img.youtube.com/vi/NVk8CmkF0Xc/0.jpg" alt="Reefdoser EVO demo" width="300"/></a><br/><em>Reefdoser EVO demo</em></td>
 </tr>
 </table>
 
@@ -57,7 +58,7 @@ The ReefTech projects fit together: the integrations bring your equipment into H
   <tr>
     <td><img src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/icon.png" width="64" alt="ha-aquamedic-component" /></td>
     <td>🌊<br /><b>ha-aquamedic-component</b><br /><i>(this repository)</i></td>
-    <td>Aqua Medic pumps through the Gizwits cloud API: EcoDrift and SmartDrift wavemakers, DC Runner return and skimmer pumps, Reefdoser EVO 5 dosing pump.</td>
+    <td>Aqua Medic pumps through the Gizwits cloud API: EcoDrift and SmartDrift wavemakers, DC Runner return and skimmer pumps, Reefdoser EVO 1, EVO 3 and EVO 5 dosing pumps.</td>
     <td>ha-reef-card</td>
   </tr>
   <tr>
@@ -456,7 +457,7 @@ A Gizwits simulator (`scripts/gizwits_simulator.py`) lets you test the integrati
 
 Run it with `sudo python3 scripts/gizwits_simulator.py` (root is required to add the virtual IP).
 
-To try the dosing pumps alone, `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` starts a Reefdoser EVO 5 and an EVO 3 (the EVO 3 also on the local network, at `127.0.0.13`), without root since it only uses loopback addresses. Each channel carries a different demo program (several doses a day, a schedule off, an interval), the pump clock follows the time, and switching the calibration off reports how long it ran (`time1`).
+To try the dosing pumps alone, `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` starts a Reefdoser EVO 5, an EVO 3 and an EVO 1 (the EVO 3 also on the local network, at `127.0.0.13`), without root since it only uses loopback addresses. Each channel carries a different demo program (several doses a day, a schedule off, an interval), the pump clock follows the time, and switching the calibration off reports how long it ran (`time1`).
 
 To test the local mode, give the `lan_ips` addresses in **Pump addresses on the local network** (options of the integration) or, without any account, add the integration with **Local network only, without an account** (the simulator flag file is not needed for that). Both sides share one state: a change made through the cloud is seen locally, and the other way round. The legacy `dc_runner` has no local side.
 

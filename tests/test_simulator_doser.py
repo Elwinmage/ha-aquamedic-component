@@ -75,8 +75,12 @@ def test_evo_config_runs_without_root():
     assert not sim.needs_root(config)
     state = sim.SimulatorState(config)
     names = sorted(dev.alias for dev in state.devices.values())
-    assert names == ["Aqua Medic Reefdoser EVO 3 #1", "Aqua Medic Reefdoser EVO 5 #1"]
-    assert [dev.lan_ip for dev in state.devices.values()] == [None, "127.0.0.13"]
+    assert names == [
+        "Aqua Medic Reefdoser EVO 1 #1",
+        "Aqua Medic Reefdoser EVO 3 #1",
+        "Aqua Medic Reefdoser EVO 5 #1",
+    ]
+    assert [dev.lan_ip for dev in state.devices.values()] == [None, "127.0.0.13", None]
     default = json.loads((SCRIPTS / "gizwits_sim_config.json").read_text())
     assert sim.needs_root(default)
     assert sim.needs_root({"devices": [{"lan_ips": ["192.168.1.2"]}]})

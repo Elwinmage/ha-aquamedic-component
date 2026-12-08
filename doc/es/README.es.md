@@ -28,6 +28,7 @@ Controle sus bombas Aqua Medic desde Home Assistant a través de la API cloud de
 <table>
 <tr>
 <td><a href="https://www.youtube.com/watch?v=9Gh4YE6Ck9g"><img src="https://img.youtube.com/vi/9Gh4YE6Ck9g/0.jpg" alt="Demo Aqua Medic" width="300"/></a><br/><em>Demo Aqua Medic</em></td>
+<td><a href="https://www.youtube.com/watch?v=NVk8CmkF0Xc"><img src="https://img.youtube.com/vi/NVk8CmkF0Xc/0.jpg" alt="Demo Reefdoser EVO" width="300"/></a><br/><em>Demo Reefdoser EVO</em></td>
 </tr>
 </table>
 
@@ -57,7 +58,7 @@ Los proyectos ReefTech encajan entre sí: las integraciones traen tu equipo a Ho
   <tr>
     <td><img src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/icon.png" width="64" alt="ha-aquamedic-component" /></td>
     <td>🌊<br /><b>ha-aquamedic-component</b><br /><i>(este repositorio)</i></td>
-    <td>Bombas Aqua Medic a través de la API cloud Gizwits: bombas de movimiento EcoDrift y SmartDrift, bombas DC Runner de retorno y de skimmer.</td>
+    <td>Bombas Aqua Medic a través de la API cloud Gizwits: bombas de movimiento EcoDrift y SmartDrift, bombas DC Runner de retorno y de skimmer, bombas dosificadoras Reefdoser EVO 1, EVO 3 y EVO 5.</td>
     <td>ha-reef-card</td>
   </tr>
   <tr>
@@ -465,7 +466,7 @@ Un simulador de Gizwits (`scripts/gizwits_simulator.py`) permite probar la integ
 
 Ejecución: `sudo python3 scripts/gizwits_simulator.py` (se requiere root para añadir la IP virtual).
 
-Para probar solo las bombas dosificadoras, `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` lanza una Reefdoser EVO 5 y una EVO 3 (la EVO 3 también en la red local, en `127.0.0.13`), sin root ya que solo usa direcciones de bucle local. Cada canal lleva un programa de demostración distinto (varias dosis al día, un programa apagado, un intervalo), el reloj de la bomba sigue la hora, y apagar la calibración indica cuánto tiempo funcionó (`time1`).
+Para probar solo las bombas dosificadoras, `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` lanza una Reefdoser EVO 5, una EVO 3 y una EVO 1 (la EVO 3 también en la red local, en `127.0.0.13`), sin root ya que solo usa direcciones de bucle local. Cada canal lleva un programa de demostración distinto (varias dosis al día, un programa apagado, un intervalo), el reloj de la bomba sigue la hora, y apagar la calibración indica cuánto tiempo funcionó (`time1`).
 
 Para probar el modo local, indique las direcciones de `lan_ips` en **Direcciones de las bombas en la red local** (opciones de la integración) o, sin ninguna cuenta, añada la integración con **Solo red local, sin cuenta** (para ello no hace falta el archivo indicador del simulador). Ambos lados comparten un mismo estado: un cambio hecho por la nube se ve en local, y a la inversa. El antiguo `dc_runner` no tiene lado local.
 

@@ -28,6 +28,7 @@ Controlla le tue pompe Aqua Medic da Home Assistant tramite l'API cloud Gizwits.
 <table>
 <tr>
 <td><a href="https://www.youtube.com/watch?v=9Gh4YE6Ck9g"><img src="https://img.youtube.com/vi/9Gh4YE6Ck9g/0.jpg" alt="Demo Aqua Medic" width="300"/></a><br/><em>Demo Aqua Medic</em></td>
+<td><a href="https://www.youtube.com/watch?v=NVk8CmkF0Xc"><img src="https://img.youtube.com/vi/NVk8CmkF0Xc/0.jpg" alt="Demo Reefdoser EVO" width="300"/></a><br/><em>Demo Reefdoser EVO</em></td>
 </tr>
 </table>
 
@@ -57,7 +58,7 @@ I progetti ReefTech si incastrano tra loro: le integrazioni portano la tua attre
   <tr>
     <td><img src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/icon.png" width="64" alt="ha-aquamedic-component" /></td>
     <td>🌊<br /><b>ha-aquamedic-component</b><br /><i>(questo repository)</i></td>
-    <td>Pompe Aqua Medic tramite l'API cloud Gizwits: pompe di movimento EcoDrift e SmartDrift, pompe DC Runner di risalita e dello schiumatoio.</td>
+    <td>Pompe Aqua Medic tramite l'API cloud Gizwits: pompe di movimento EcoDrift e SmartDrift, pompe DC Runner di risalita e dello schiumatoio, pompe dosometriche Reefdoser EVO 1, EVO 3 ed EVO 5.</td>
     <td>ha-reef-card</td>
   </tr>
   <tr>
@@ -465,7 +466,7 @@ Un simulatore Gizwits (`scripts/gizwits_simulator.py`) consente di testare l'int
 
 Avvio: `sudo python3 scripts/gizwits_simulator.py` (root necessario per aggiungere l'IP virtuale).
 
-Per provare solo le pompe dosatrici, `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` avvia una Reefdoser EVO 5 e una EVO 3 (la EVO 3 anche sulla rete locale, in `127.0.0.13`), senza root perché usa solo indirizzi di loopback. Ogni canale ha un programma demo diverso (più dosi al giorno, un programma spento, un intervallo), l'orologio della pompa segue l'ora, e spegnere la calibrazione indica per quanto tempo ha girato (`time1`).
+Per provare solo le pompe dosatrici, `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` avvia una Reefdoser EVO 5, una EVO 3 e una EVO 1 (la EVO 3 anche sulla rete locale, in `127.0.0.13`), senza root perché usa solo indirizzi di loopback. Ogni canale ha un programma demo diverso (più dosi al giorno, un programma spento, un intervallo), l'orologio della pompa segue l'ora, e spegnere la calibrazione indica per quanto tempo ha girato (`time1`).
 
 Per provare la modalità locale, inserisci gli indirizzi di `lan_ips` in **Indirizzi delle pompe nella rete locale** (opzioni dell'integrazione) oppure, senza alcun account, aggiungi l'integrazione con **Solo rete locale, senza account** (per questo non serve il file-flag del simulatore). I due lati condividono lo stesso stato: una modifica fatta dal cloud si vede in locale, e viceversa. Il vecchio `dc_runner` non ha un lato locale.
 

@@ -28,6 +28,7 @@ Bedien uw Aqua Medic-pompen vanuit Home Assistant via de Gizwits-cloud-API.
 <table>
 <tr>
 <td><a href="https://www.youtube.com/watch?v=9Gh4YE6Ck9g"><img src="https://img.youtube.com/vi/9Gh4YE6Ck9g/0.jpg" alt="Aqua Medic-demo" width="300"/></a><br/><em>Aqua Medic-demo</em></td>
+<td><a href="https://www.youtube.com/watch?v=NVk8CmkF0Xc"><img src="https://img.youtube.com/vi/NVk8CmkF0Xc/0.jpg" alt="Reefdoser EVO-demo" width="300"/></a><br/><em>Reefdoser EVO-demo</em></td>
 </tr>
 </table>
 
@@ -57,7 +58,7 @@ De ReefTech-projecten grijpen in elkaar: de integraties brengen uw apparatuur in
   <tr>
     <td><img src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/icon.png" width="64" alt="ha-aquamedic-component" /></td>
     <td>🌊<br /><b>ha-aquamedic-component</b><br /><i>(deze repository)</i></td>
-    <td>Aqua Medic-pompen via de Gizwits-cloud-API: EcoDrift- en SmartDrift-stromingspompen, DC Runner opvoer- en afschuimerpompen.</td>
+    <td>Aqua Medic-pompen via de Gizwits-cloud-API: EcoDrift- en SmartDrift-stromingspompen, DC Runner opvoer- en afschuimerpompen, Reefdoser EVO 1, EVO 3 en EVO 5 doseerpompen.</td>
     <td>ha-reef-card</td>
   </tr>
   <tr>
@@ -458,7 +459,7 @@ Met een Gizwits-simulator (`scripts/gizwits_simulator.py`) kunt u de integratie 
 
 Start hem met `sudo python3 scripts/gizwits_simulator.py` (root is nodig om het virtuele IP toe te voegen).
 
-Om alleen de doseerpompen te proberen, start `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` een Reefdoser EVO 5 en een EVO 3 (de EVO 3 ook op het lokale netwerk, op `127.0.0.13`), zonder root omdat alleen loopback-adressen worden gebruikt. Elk kanaal heeft een ander demoprogramma (meerdere doses per dag, een uitgeschakeld programma, een interval), de klok van de pomp volgt de tijd, en het uitschakelen van de kalibratie meldt hoe lang die liep (`time1`).
+Om alleen de doseerpompen te proberen, start `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` een Reefdoser EVO 5, een EVO 3 en een EVO 1 (de EVO 3 ook op het lokale netwerk, op `127.0.0.13`), zonder root omdat alleen loopback-adressen worden gebruikt. Elk kanaal heeft een ander demoprogramma (meerdere doses per dag, een uitgeschakeld programma, een interval), de klok van de pomp volgt de tijd, en het uitschakelen van de kalibratie meldt hoe lang die liep (`time1`).
 
 Om de lokale modus te testen vult u de `lan_ips`-adressen in bij **Adressen van de pompen op het lokale netwerk** (opties van de integratie) of voegt u, zonder enig account, de integratie toe met **Alleen lokaal netwerk, zonder account** (het vlagbestand van de simulator is daarvoor niet nodig). Beide kanten delen één toestand: een wijziging via de cloud is lokaal zichtbaar, en omgekeerd. De oude `dc_runner` heeft geen lokale kant.
 

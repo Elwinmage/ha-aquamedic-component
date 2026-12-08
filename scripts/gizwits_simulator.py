@@ -23,7 +23,7 @@ Usage:
 
     sudo is required to bind a virtual IP on eth0. A config on loopback
     addresses only runs without it, like gizwits_sim_config_evo.json (one
-    Reefdoser EVO 5 and one EVO 3, the EVO 3 also on the local network):
+    Reefdoser EVO 5, EVO 3 and EVO 1, the EVO 3 also on the local network):
 
         python3 gizwits_simulator.py -c gizwits_sim_config_evo.json
 

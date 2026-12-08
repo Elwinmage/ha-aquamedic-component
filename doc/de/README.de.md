@@ -28,6 +28,7 @@ Steuern Sie Ihre Aqua Medic Pumpen über die Gizwits-Cloud-API mit Home Assistan
 <table>
 <tr>
 <td><a href="https://www.youtube.com/watch?v=9Gh4YE6Ck9g"><img src="https://img.youtube.com/vi/9Gh4YE6Ck9g/0.jpg" alt="Aqua-Medic-Demo" width="300"/></a><br/><em>Aqua-Medic-Demo</em></td>
+<td><a href="https://www.youtube.com/watch?v=NVk8CmkF0Xc"><img src="https://img.youtube.com/vi/NVk8CmkF0Xc/0.jpg" alt="Reefdoser-EVO-Demo" width="300"/></a><br/><em>Reefdoser-EVO-Demo</em></td>
 </tr>
 </table>
 
@@ -57,7 +58,7 @@ Die ReefTech-Projekte greifen ineinander: die Integrationen bringen Ihre Geräte
   <tr>
     <td><img src="https://raw.githubusercontent.com/Elwinmage/ha-aquamedic-component/main/icon.png" width="64" alt="ha-aquamedic-component" /></td>
     <td>🌊<br /><b>ha-aquamedic-component</b><br /><i>(dieses Repository)</i></td>
-    <td>Aqua Medic-Pumpen über die Gizwits-Cloud-API: EcoDrift- und SmartDrift-Strömungspumpen, DC Runner Rückförder- und Abschäumerpumpen.</td>
+    <td>Aqua Medic-Pumpen über die Gizwits-Cloud-API: EcoDrift- und SmartDrift-Strömungspumpen, DC Runner Rückförder- und Abschäumerpumpen, Reefdoser EVO 1, EVO 3 und EVO 5 Dosierpumpen.</td>
     <td>ha-reef-card</td>
   </tr>
   <tr>
@@ -465,7 +466,7 @@ Ein Gizwits-Simulator (`scripts/gizwits_simulator.py`) ermöglicht das Testen de
 
 Start: `sudo python3 scripts/gizwits_simulator.py` (Root nötig für die virtuelle IP).
 
-Um nur die Dosierpumpen zu testen, startet `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` eine Reefdoser EVO 5 und eine EVO 3 (die EVO 3 auch im lokalen Netz, unter `127.0.0.13`), ohne Root, da nur Loopback-Adressen genutzt werden. Jeder Kanal hat ein anderes Demoprogramm (mehrere Dosen am Tag, ein ausgeschaltetes Programm, ein Intervall), die Uhr der Pumpe folgt der Zeit, und das Ausschalten der Kalibrierung meldet ihre Laufzeit (`time1`).
+Um nur die Dosierpumpen zu testen, startet `python3 scripts/gizwits_simulator.py -c scripts/gizwits_sim_config_evo.json` eine Reefdoser EVO 5, eine EVO 3 und eine EVO 1 (die EVO 3 auch im lokalen Netz, unter `127.0.0.13`), ohne Root, da nur Loopback-Adressen genutzt werden. Jeder Kanal hat ein anderes Demoprogramm (mehrere Dosen am Tag, ein ausgeschaltetes Programm, ein Intervall), die Uhr der Pumpe folgt der Zeit, und das Ausschalten der Kalibrierung meldet ihre Laufzeit (`time1`).
 
 Zum Testen des lokalen Modus die `lan_ips`-Adressen bei **Pumpenadressen im lokalen Netzwerk** (Optionen der Integration) eintragen oder, ganz ohne Konto, die Integration mit **Nur lokales Netzwerk, ohne Konto** hinzufügen (die Flag-Datei des Simulators ist dafür nicht nötig). Beide Seiten teilen sich einen Zustand: Eine Änderung über die Cloud ist lokal sichtbar und umgekehrt. Der alte `dc_runner` hat keine lokale Seite.
 
