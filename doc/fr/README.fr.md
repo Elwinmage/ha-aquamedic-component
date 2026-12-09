@@ -359,6 +359,11 @@ data:
 
 > La pompe répond aussi sur le réseau local (voir **Accès par le réseau local** plus bas) : l'EVO 3 et l'EVO 5 sont lues et commandées en local (marche/arrêt, lancement manuel, intervalle et programme de dosage de chaque canal). Ces commandes n'ont été vérifiées que sur une EVO 3 réelle.
 
+
+#### Dosage assisté
+
+Comme une tête de ReefDose d'[ha-reefbeat-component](https://github.com/Elwinmage/ha-reefbeat-component), chaque canal peut proposer sa dose journalière à partir de vos résultats de test. Mettez **Régulation du dosage** sur *Dosage assisté*, choisissez le **Paramètre régulé** et sa **Cible de régulation**, donnez la **Puissance du supplément** (ce que 1 mL fait monter dans 100 L) et le **Volume d'eau du bac** (ou laissez-le venir de l'aquarium ReefTank où la pompe est placée). Après chaque test, enregistrez-le (**Résultat de test** puis **Enregistrer le résultat de test**, un kit de test du catalogue et le réactif utilisé, ou `aquamedic.record_measurement`) : l'intégration estime ce que consomme le bac à partir des volumes dosés par les tables et propose une dose, que **Appliquer la dose proposée** écrit en remettant la table des doses à l'échelle, aux mêmes heures, en mL entiers. À moins de 5 % de la dose actuelle, la dose actuelle est confirmée. Les tests enregistrés dans ReefTank arrivent aussitôt sur le canal ; `aquamedic.update_measurement` et `aquamedic.delete_measurement` corrigent ou suppriment un résultat. Le calcul est celui de la ReefDose.
+
 ---
 
 ## Avec ha-reef-card
@@ -391,7 +396,7 @@ La pompe de remontée DC Runner et l'écumeur DC Skimmer partagent le même firm
 
 ### Notifications
 
-L'intégration ne notifie jamais d'elle-même, volontairement. C'est le rôle du blueprint **Aqua Medic watch** livré avec le dépôt, qui couvre aussi les défauts matériels et les pompes hors ligne. Cliquez sur le bouton ci-dessous et confirmez l'import dans Home Assistant :
+L'intégration ne notifie jamais d'elle-même, volontairement. C'est le rôle du blueprint **Aqua Medic watch**, qui couvre aussi les défauts matériels et les pompes hors ligne. L'intégration l'installe au démarrage de Home Assistant, dans sa langue, dans `blueprints/automation/aquamedic/`, et le tient à jour (une copie que vous modifiez n'est plus touchée). Pour l'importer vous-même, utilisez le bouton ci-dessous :
 
 [![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FElwinmage%2Fha-aquamedic-component%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Faquamedic_alerts.en.yaml)
 

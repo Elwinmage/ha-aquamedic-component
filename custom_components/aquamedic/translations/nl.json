@@ -115,6 +115,15 @@
       },
       "maint_skimmer_needle_wheel_replace": {
         "name": "Naaldrotor en lagers vervangen"
+      },
+      "regulation_record": {
+        "name": "Kanaal {channel} testresultaat opslaan"
+      },
+      "regulation_apply": {
+        "name": "Kanaal {channel} voorgestelde dosis toepassen"
+      },
+      "regulation_dismiss": {
+        "name": "Kanaal {channel} voorgestelde dosis negeren"
       }
     },
     "switch": {
@@ -231,6 +240,33 @@
         "state": {
           "none": "Geen"
         }
+      },
+      "regulation_mode": {
+        "name": "Kanaal {channel} doseerregeling",
+        "state": {
+          "off": "Uit",
+          "assisted": "Ondersteund doseren"
+        }
+      },
+      "regulation_parameter": {
+        "name": "Kanaal {channel} geregelde parameter",
+        "state": {
+          "kh": "KH / Alkaliniteit",
+          "ca": "Calcium",
+          "mg": "Magnesium",
+          "k": "Kalium",
+          "no3": "Nitraat",
+          "po4": "Fosfaat",
+          "i": "Jodium",
+          "fe": "IJzer",
+          "salinity": "Saliniteit"
+        }
+      },
+      "regulation_test_kit": {
+        "name": "Kanaal {channel} testkit",
+        "state": {
+          "manual": "Handmatig ingevoerd"
+        }
       }
     },
     "number": {
@@ -299,6 +335,30 @@
       },
       "doser_stock_alert_days": {
         "name": "Voorraadwaarschuwing"
+      },
+      "regulation_target": {
+        "name": "Kanaal {channel} regeldoel"
+      },
+      "regulation_potency": {
+        "name": "Kanaal {channel} sterkte van het supplement"
+      },
+      "regulation_tolerance": {
+        "name": "Kanaal {channel} regeltolerantie"
+      },
+      "regulation_tank_volume": {
+        "name": "Kanaal {channel} watervolume van de bak"
+      },
+      "regulation_max_change": {
+        "name": "Kanaal {channel} max. doseringswijziging"
+      },
+      "regulation_correction_days": {
+        "name": "Kanaal {channel} spreiding van de correctie"
+      },
+      "regulation_measurement": {
+        "name": "Kanaal {channel} testresultaat"
+      },
+      "regulation_reagent": {
+        "name": "Kanaal {channel} verbruikt reagens"
       }
     },
     "binary_sensor": {
@@ -346,6 +406,30 @@
       },
       "doser_doses_today": {
         "name": "Kanaal {channel} doses vandaag"
+      },
+      "regulation_status": {
+        "name": "Kanaal {channel} status van de regeling",
+        "state": {
+          "off": "Uit",
+          "not_configured": "Niet geconfigureerd",
+          "waiting_data": "Wacht op gegevens",
+          "in_range": "Binnen doel",
+          "proposal": "Nieuwe dosis voorgesteld",
+          "dose_confirmed": "Huidige dosis bevestigd",
+          "retest_suggested": "Nieuwe test aanbevolen"
+        }
+      },
+      "regulation_proposed_dose": {
+        "name": "Kanaal {channel} voorgestelde dagdosis"
+      },
+      "regulation_consumption": {
+        "name": "Kanaal {channel} verbruik"
+      },
+      "regulation_last_measurement": {
+        "name": "Kanaal {channel} laatste testresultaat"
+      },
+      "regulation_tank_volume_used": {
+        "name": "Kanaal {channel} gebruikt watervolume"
       }
     }
   },
@@ -379,6 +463,80 @@
         "doses": {
           "name": "Doseringen",
           "description": "Lijst met doseringen (maximaal 24), elk met time (HH:MM of minuten sinds middernacht) en amount_ml (hele ml). Een lege lijst wist het programma. Twee doseringen mogen niet in dezelfde minuut vallen."
+        }
+      }
+    },
+    "record_measurement": {
+      "name": "Meting vastleggen",
+      "description": "Legt een testresultaat vast voor een kanaal van de Reefdoser EVO: bij geassisteerd doseren wordt een nieuwe dagdosis voorgesteld.",
+      "fields": {
+        "entity_id": {
+          "name": "Kanaal",
+          "description": "Een regelings-entiteit van het kanaal (bijvoorbeeld het laatste testresultaat)."
+        },
+        "value": {
+          "name": "Waarde",
+          "description": "Gemeten waarde, in de eenheid van de parameter (dKH, ppm, ppt). Niet nodig met een hoeveelheid reagens."
+        },
+        "parameter": {
+          "name": "Parameter",
+          "description": "Gemeten parameter. Standaard de parameter die de kop regelt."
+        },
+        "measured_at": {
+          "name": "Gemeten op",
+          "description": "Wanneer de test werd gedaan. Standaard nu."
+        },
+        "test": {
+          "name": "Watertest",
+          "description": "Id van de watertest uit de catalogus waarmee de hoeveelheid reagens is afgelezen. Standaard: de test gekozen op de kop."
+        },
+        "amount": {
+          "name": "Verbruikt reagens",
+          "description": "Verbruikte hoeveelheid reagens (mL of druppels, naar gelang de test); de waarde wordt berekend met de tabel van de test."
+        }
+      }
+    },
+    "update_measurement": {
+      "name": "Meting corrigeren",
+      "description": "Corrigeert een testresultaat van een kanaal van de Reefdoser EVO (waarde, datum); het voorstel wordt opnieuw berekend.",
+      "fields": {
+        "entity_id": {
+          "name": "Kanaal",
+          "description": "Een regelings-entiteit van het kanaal (bijvoorbeeld het laatste testresultaat)."
+        },
+        "measured_at": {
+          "name": "Gemeten op",
+          "description": "Tijdstip van het te wijzigen resultaat, zoals vermeld in het attribuut measurements van het laatste testresultaat."
+        },
+        "value": {
+          "name": "Waarde",
+          "description": "Gecorrigeerde waarde, in de eenheid van de parameter."
+        },
+        "new_measured_at": {
+          "name": "Nieuwe datum",
+          "description": "De gecorrigeerde datum van het resultaat (leeg: ongewijzigd)."
+        },
+        "parameter": {
+          "name": "Parameter",
+          "description": "Gemeten parameter. Standaard de parameter die de kop regelt."
+        }
+      }
+    },
+    "delete_measurement": {
+      "name": "Meting verwijderen",
+      "description": "Verwijdert een testresultaat van een kanaal van de Reefdoser EVO (mislukte test); het voorstel wordt opnieuw berekend.",
+      "fields": {
+        "entity_id": {
+          "name": "Kanaal",
+          "description": "Een regelings-entiteit van het kanaal (bijvoorbeeld het laatste testresultaat)."
+        },
+        "measured_at": {
+          "name": "Gemeten op",
+          "description": "Tijdstip van het te wijzigen resultaat, zoals vermeld in het attribuut measurements van het laatste testresultaat."
+        },
+        "parameter": {
+          "name": "Parameter",
+          "description": "Gemeten parameter. Standaard de parameter die de kop regelt."
         }
       }
     }

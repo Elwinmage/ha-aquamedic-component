@@ -139,6 +139,15 @@
       },
       "maint_skimmer_needle_wheel_replace": {
         "name": "Remplacer le rotor à aiguilles et les roulements"
+      },
+      "regulation_record": {
+        "name": "Enregistrer le résultat de test canal {channel}"
+      },
+      "regulation_apply": {
+        "name": "Appliquer la dose proposée canal {channel}"
+      },
+      "regulation_dismiss": {
+        "name": "Ignorer la dose proposée canal {channel}"
       }
     },
     "switch": {
@@ -255,6 +264,33 @@
         "state": {
           "none": "Aucun"
         }
+      },
+      "regulation_mode": {
+        "name": "Régulation du dosage canal {channel}",
+        "state": {
+          "off": "Désactivée",
+          "assisted": "Dosage assisté"
+        }
+      },
+      "regulation_parameter": {
+        "name": "Paramètre régulé canal {channel}",
+        "state": {
+          "kh": "KH / Alcalinité",
+          "ca": "Calcium",
+          "mg": "Magnésium",
+          "k": "Potassium",
+          "no3": "Nitrate",
+          "po4": "Phosphate",
+          "i": "Iode",
+          "fe": "Fer",
+          "salinity": "Salinité"
+        }
+      },
+      "regulation_test_kit": {
+        "name": "Kit de test canal {channel}",
+        "state": {
+          "manual": "Saisie manuelle"
+        }
       }
     },
     "number": {
@@ -323,6 +359,30 @@
       },
       "doser_stock_alert_days": {
         "name": "Alerte de stock"
+      },
+      "regulation_target": {
+        "name": "Cible de régulation canal {channel}"
+      },
+      "regulation_potency": {
+        "name": "Puissance du supplément canal {channel}"
+      },
+      "regulation_tolerance": {
+        "name": "Tolérance de régulation canal {channel}"
+      },
+      "regulation_tank_volume": {
+        "name": "Volume d'eau du bac canal {channel}"
+      },
+      "regulation_max_change": {
+        "name": "Variation max de dose canal {channel}"
+      },
+      "regulation_correction_days": {
+        "name": "Étalement de la correction canal {channel}"
+      },
+      "regulation_measurement": {
+        "name": "Résultat de test canal {channel}"
+      },
+      "regulation_reagent": {
+        "name": "Réactif utilisé canal {channel}"
       }
     },
     "binary_sensor": {
@@ -370,6 +430,30 @@
       },
       "doser_doses_today": {
         "name": "Doses aujourd'hui canal {channel}"
+      },
+      "regulation_status": {
+        "name": "État de la régulation canal {channel}",
+        "state": {
+          "off": "Désactivée",
+          "not_configured": "Non configurée",
+          "waiting_data": "En attente de données",
+          "in_range": "Dans la cible",
+          "proposal": "Nouvelle dose proposée",
+          "dose_confirmed": "Dose actuelle confirmée",
+          "retest_suggested": "Nouveau test conseillé"
+        }
+      },
+      "regulation_proposed_dose": {
+        "name": "Dose journalière proposée canal {channel}"
+      },
+      "regulation_consumption": {
+        "name": "Consommation canal {channel}"
+      },
+      "regulation_last_measurement": {
+        "name": "Dernier résultat de test canal {channel}"
+      },
+      "regulation_tank_volume_used": {
+        "name": "Volume d'eau utilisé canal {channel}"
       }
     }
   },
@@ -403,6 +487,80 @@
         "doses": {
           "name": "Doses",
           "description": "Liste des doses (24 au plus), chacune avec une heure (HH:MM ou minutes depuis minuit) et amount_ml (ml entiers). Une liste vide efface le programme. Deux doses ne peuvent pas avoir la même minute."
+        }
+      }
+    },
+    "record_measurement": {
+      "name": "Enregistrer une mesure",
+      "description": "Enregistre un résultat de test pour un canal du Reefdoser EVO : en dosage assisté, une nouvelle dose journalière est proposée.",
+      "fields": {
+        "entity_id": {
+          "name": "Canal",
+          "description": "Une entité de régulation du canal (son dernier résultat de test, par exemple)."
+        },
+        "value": {
+          "name": "Valeur",
+          "description": "Valeur mesurée, dans l'unité du paramètre (dKH, ppm, ppt). Inutile avec une quantité de réactif."
+        },
+        "parameter": {
+          "name": "Paramètre",
+          "description": "Paramètre mesuré. Par défaut, celui régulé par la tête."
+        },
+        "measured_at": {
+          "name": "Mesuré le",
+          "description": "Date du test. Par défaut, maintenant."
+        },
+        "test": {
+          "name": "Test d'eau",
+          "description": "Identifiant du test d'eau du catalogue avec lequel la quantité de réactif a été lue. Par défaut, le test choisi sur la tête."
+        },
+        "amount": {
+          "name": "Réactif utilisé",
+          "description": "Quantité de réactif utilisée (mL ou gouttes, selon le test) ; la valeur est calculée avec la table du test."
+        }
+      }
+    },
+    "update_measurement": {
+      "name": "Corriger une mesure",
+      "description": "Corrige un résultat de test d'un canal du Reefdoser EVO (sa valeur, sa date) ; la proposition est recalculée.",
+      "fields": {
+        "entity_id": {
+          "name": "Canal",
+          "description": "Une entité de régulation du canal (son dernier résultat de test, par exemple)."
+        },
+        "measured_at": {
+          "name": "Mesuré le",
+          "description": "Date du résultat à modifier, telle que listée dans l'attribut measurements du dernier résultat de test."
+        },
+        "value": {
+          "name": "Valeur",
+          "description": "Valeur corrigée, dans l'unité du paramètre."
+        },
+        "new_measured_at": {
+          "name": "Nouvelle date",
+          "description": "La date corrigée du résultat (inchangée si vide)."
+        },
+        "parameter": {
+          "name": "Paramètre",
+          "description": "Paramètre mesuré. Par défaut, celui régulé par la tête."
+        }
+      }
+    },
+    "delete_measurement": {
+      "name": "Supprimer une mesure",
+      "description": "Supprime un résultat de test d'un canal du Reefdoser EVO (test raté) ; la proposition est recalculée.",
+      "fields": {
+        "entity_id": {
+          "name": "Canal",
+          "description": "Une entité de régulation du canal (son dernier résultat de test, par exemple)."
+        },
+        "measured_at": {
+          "name": "Mesuré le",
+          "description": "Date du résultat à modifier, telle que listée dans l'attribut measurements du dernier résultat de test."
+        },
+        "parameter": {
+          "name": "Paramètre",
+          "description": "Paramètre mesuré. Par défaut, celui régulé par la tête."
         }
       }
     }

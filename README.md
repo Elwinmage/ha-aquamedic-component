@@ -350,6 +350,11 @@ data:
 
 > The pump also answers on the local network (see **Local network access** below): the EVO 3 and the EVO 5 are read and controlled locally (power, manual run, interval and dose program of each channel). These controls were checked on a real EVO 3 only.
 
+
+#### Assisted dosing
+
+Like a ReefDose head of [ha-reefbeat-component](https://github.com/Elwinmage/ha-reefbeat-component), each channel can propose its daily dose from your test results. Set **Dose regulation** to *Assisted dosing*, choose the **Regulated parameter** and its **Regulation target**, give the **Supplement potency** (what 1 mL raises in 100 L) and the **Tank water volume** (or let it come from the ReefTank aquarium the pump is placed in). After each test, record it (**Test result** then **Record test result**, a catalog test kit and the reagent used, or `aquamedic.record_measurement`): the integration estimates what the tank consumes from the volumes the tables dosed and proposes a dose, which **Apply proposed dose** writes by rescaling the dose table at its times, in whole mL. Within 5 % of the current dose, the current dose is confirmed. Tests recorded in ReefTank reach the channel at once; `aquamedic.update_measurement` and `aquamedic.delete_measurement` correct or remove a result. The computation is the one of the ReefDose.
+
 ---
 
 ## With ha-reef-card
@@ -382,7 +387,7 @@ The DC Runner return pump and the DC Skimmer share the same firmware and the sam
 
 ### Notifications
 
-The integration never notifies by itself, on purpose. The **Aqua Medic watch** blueprint shipped with the repository does it, and also covers hardware faults and offline pumps. Click the button below and confirm the import in Home Assistant:
+The integration never notifies by itself, on purpose. The **Aqua Medic watch** blueprint does it, and also covers hardware faults and offline pumps. The integration installs it when Home Assistant starts, in its language, in `blueprints/automation/aquamedic/`, and keeps it up to date (a copy you edit is left alone). To import it yourself instead, use the button below:
 
 [![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FElwinmage%2Fha-aquamedic-component%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Faquamedic_alerts.en.yaml)
 

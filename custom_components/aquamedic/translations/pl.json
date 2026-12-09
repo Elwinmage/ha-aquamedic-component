@@ -92,6 +92,15 @@
       },
       "maint_skimmer_needle_wheel_replace": {
         "name": "Wymień wirnik igiełkowy i łożyska"
+      },
+      "regulation_record": {
+        "name": "Zapisz wynik testu kanału {channel}"
+      },
+      "regulation_apply": {
+        "name": "Zastosuj proponowaną dawkę kanału {channel}"
+      },
+      "regulation_dismiss": {
+        "name": "Odrzuć proponowaną dawkę kanału {channel}"
       }
     },
     "switch": {
@@ -208,6 +217,33 @@
         "state": {
           "none": "Brak"
         }
+      },
+      "regulation_mode": {
+        "name": "Regulacja dozowania kanału {channel}",
+        "state": {
+          "off": "Wyłączona",
+          "assisted": "Dozowanie wspomagane"
+        }
+      },
+      "regulation_parameter": {
+        "name": "Regulowany parametr kanału {channel}",
+        "state": {
+          "kh": "KH / Alkaliczność",
+          "ca": "Wapń",
+          "mg": "Magnez",
+          "k": "Potas",
+          "no3": "Azotany",
+          "po4": "Fosforany",
+          "i": "Jod",
+          "fe": "Żelazo",
+          "salinity": "Zasolenie"
+        }
+      },
+      "regulation_test_kit": {
+        "name": "Zestaw testowy kanału {channel}",
+        "state": {
+          "manual": "Wpisane ręcznie"
+        }
       }
     },
     "number": {
@@ -276,6 +312,30 @@
       },
       "doser_stock_alert_days": {
         "name": "Alert zapasu"
+      },
+      "regulation_target": {
+        "name": "Cel regulacji kanału {channel}"
+      },
+      "regulation_potency": {
+        "name": "Moc suplementu kanału {channel}"
+      },
+      "regulation_tolerance": {
+        "name": "Tolerancja regulacji kanału {channel}"
+      },
+      "regulation_tank_volume": {
+        "name": "Objętość wody w zbiorniku kanału {channel}"
+      },
+      "regulation_max_change": {
+        "name": "Maks. zmiana dawki kanału {channel}"
+      },
+      "regulation_correction_days": {
+        "name": "Rozłożenie korekty kanału {channel}"
+      },
+      "regulation_measurement": {
+        "name": "Wynik testu kanału {channel}"
+      },
+      "regulation_reagent": {
+        "name": "Zużyty odczynnik kanału {channel}"
       }
     },
     "binary_sensor": {
@@ -323,6 +383,30 @@
       },
       "doser_doses_today": {
         "name": "Dawki dziś kanał {channel}"
+      },
+      "regulation_status": {
+        "name": "Stan regulacji kanału {channel}",
+        "state": {
+          "off": "Wyłączona",
+          "not_configured": "Nieskonfigurowana",
+          "waiting_data": "Oczekiwanie na dane",
+          "in_range": "W normie",
+          "proposal": "Zaproponowano nową dawkę",
+          "dose_confirmed": "Obecna dawka potwierdzona",
+          "retest_suggested": "Zalecany ponowny test"
+        }
+      },
+      "regulation_proposed_dose": {
+        "name": "Proponowana dawka dzienna kanału {channel}"
+      },
+      "regulation_consumption": {
+        "name": "Zużycie kanału {channel}"
+      },
+      "regulation_last_measurement": {
+        "name": "Ostatni wynik testu kanału {channel}"
+      },
+      "regulation_tank_volume_used": {
+        "name": "Użyta objętość wody kanału {channel}"
       }
     }
   },
@@ -356,6 +440,80 @@
         "doses": {
           "name": "Dawki",
           "description": "Lista dawek (maksymalnie 24), każda z time (HH:MM lub minuty od północy) i amount_ml (pełne ml). Pusta lista czyści program. Dwie dawki nie mogą przypadać na tę samą minutę."
+        }
+      }
+    },
+    "record_measurement": {
+      "name": "Zapisz pomiar",
+      "description": "Zapisuje wynik testu dla kanału Reefdoser EVO: w dozowaniu wspomaganym proponowana jest nowa dawka dzienna.",
+      "fields": {
+        "entity_id": {
+          "name": "Kanał",
+          "description": "Encja regulacji kanału (na przykład jego ostatni wynik testu)."
+        },
+        "value": {
+          "name": "Wartość",
+          "description": "Zmierzona wartość w jednostce parametru (dKH, ppm, ppt). Niepotrzebna przy podaniu ilości odczynnika."
+        },
+        "parameter": {
+          "name": "Parametr",
+          "description": "Mierzony parametr. Domyślnie parametr regulowany przez głowicę."
+        },
+        "measured_at": {
+          "name": "Zmierzono",
+          "description": "Kiedy wykonano test. Domyślnie teraz."
+        },
+        "test": {
+          "name": "Test wody",
+          "description": "Identyfikator testu wody z katalogu, którym odczytano ilość odczynnika. Domyślnie test wybrany na głowicy."
+        },
+        "amount": {
+          "name": "Zużyty odczynnik",
+          "description": "Zużyta ilość odczynnika (mL lub krople, zależnie od testu); wartość jest obliczana z tabeli testu."
+        }
+      }
+    },
+    "update_measurement": {
+      "name": "Popraw pomiar",
+      "description": "Poprawia wynik testu kanału Reefdoser EVO (wartość, datę); propozycja jest obliczana ponownie.",
+      "fields": {
+        "entity_id": {
+          "name": "Kanał",
+          "description": "Encja regulacji kanału (na przykład jego ostatni wynik testu)."
+        },
+        "measured_at": {
+          "name": "Zmierzono",
+          "description": "Data wyniku do zmiany, jak w atrybucie measurements ostatniego wyniku testu."
+        },
+        "value": {
+          "name": "Wartość",
+          "description": "Poprawiona wartość, w jednostce parametru."
+        },
+        "new_measured_at": {
+          "name": "Nowa data",
+          "description": "Poprawiona data wyniku (pusta: bez zmian)."
+        },
+        "parameter": {
+          "name": "Parametr",
+          "description": "Mierzony parametr. Domyślnie parametr regulowany przez głowicę."
+        }
+      }
+    },
+    "delete_measurement": {
+      "name": "Usuń pomiar",
+      "description": "Usuwa wynik testu kanału Reefdoser EVO (nieudany test); propozycja jest obliczana ponownie.",
+      "fields": {
+        "entity_id": {
+          "name": "Kanał",
+          "description": "Encja regulacji kanału (na przykład jego ostatni wynik testu)."
+        },
+        "measured_at": {
+          "name": "Zmierzono",
+          "description": "Data wyniku do zmiany, jak w atrybucie measurements ostatniego wyniku testu."
+        },
+        "parameter": {
+          "name": "Parametr",
+          "description": "Mierzony parametr. Domyślnie parametr regulowany przez głowicę."
         }
       }
     }

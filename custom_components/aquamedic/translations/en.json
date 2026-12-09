@@ -139,6 +139,15 @@
       },
       "maint_skimmer_needle_wheel_replace": {
         "name": "Replace needle wheel and bearings"
+      },
+      "regulation_record": {
+        "name": "Channel {channel} record test result"
+      },
+      "regulation_apply": {
+        "name": "Channel {channel} apply proposed dose"
+      },
+      "regulation_dismiss": {
+        "name": "Channel {channel} dismiss proposed dose"
       }
     },
     "switch": {
@@ -255,6 +264,33 @@
         "state": {
           "none": "None"
         }
+      },
+      "regulation_mode": {
+        "name": "Channel {channel} dose regulation",
+        "state": {
+          "off": "Off",
+          "assisted": "Assisted dosing"
+        }
+      },
+      "regulation_parameter": {
+        "name": "Channel {channel} regulated parameter",
+        "state": {
+          "kh": "KH / Alkalinity",
+          "ca": "Calcium",
+          "mg": "Magnesium",
+          "k": "Potassium",
+          "no3": "Nitrate",
+          "po4": "Phosphate",
+          "i": "Iodine",
+          "fe": "Iron",
+          "salinity": "Salinity"
+        }
+      },
+      "regulation_test_kit": {
+        "name": "Channel {channel} test kit",
+        "state": {
+          "manual": "Typed in"
+        }
       }
     },
     "number": {
@@ -323,6 +359,30 @@
       },
       "doser_stock_alert_days": {
         "name": "Stock alert"
+      },
+      "regulation_target": {
+        "name": "Channel {channel} regulation target"
+      },
+      "regulation_potency": {
+        "name": "Channel {channel} supplement potency"
+      },
+      "regulation_tolerance": {
+        "name": "Channel {channel} regulation tolerance"
+      },
+      "regulation_tank_volume": {
+        "name": "Channel {channel} tank water volume"
+      },
+      "regulation_max_change": {
+        "name": "Channel {channel} max dose change"
+      },
+      "regulation_correction_days": {
+        "name": "Channel {channel} correction spread"
+      },
+      "regulation_measurement": {
+        "name": "Channel {channel} test result"
+      },
+      "regulation_reagent": {
+        "name": "Channel {channel} reagent used"
       }
     },
     "binary_sensor": {
@@ -370,6 +430,30 @@
       },
       "doser_doses_today": {
         "name": "Channel {channel} doses today"
+      },
+      "regulation_status": {
+        "name": "Channel {channel} regulation status",
+        "state": {
+          "off": "Off",
+          "not_configured": "Not configured",
+          "waiting_data": "Waiting for data",
+          "in_range": "In range",
+          "proposal": "New dose proposed",
+          "dose_confirmed": "Current dose confirmed",
+          "retest_suggested": "Retest suggested"
+        }
+      },
+      "regulation_proposed_dose": {
+        "name": "Channel {channel} proposed daily dose"
+      },
+      "regulation_consumption": {
+        "name": "Channel {channel} consumption"
+      },
+      "regulation_last_measurement": {
+        "name": "Channel {channel} last test result"
+      },
+      "regulation_tank_volume_used": {
+        "name": "Channel {channel} water volume used"
       }
     }
   },
@@ -403,6 +487,80 @@
         "doses": {
           "name": "Doses",
           "description": "List of doses (24 at most), each with a time (HH:MM or minutes since midnight) and an amount_ml (whole ml). An empty list clears the program. Two doses cannot share the same minute."
+        }
+      }
+    },
+    "record_measurement": {
+      "name": "Record measurement",
+      "description": "Record a test result for a Reefdoser EVO channel: in assisted dosing, a new daily dose is proposed.",
+      "fields": {
+        "entity_id": {
+          "name": "Channel",
+          "description": "A regulation entity of the channel (its last test result, for example)."
+        },
+        "value": {
+          "name": "Value",
+          "description": "Measured value, in the unit of the parameter (dKH, ppm, ppt). Not needed with an amount of reagent."
+        },
+        "parameter": {
+          "name": "Parameter",
+          "description": "Measured parameter. Defaults to the parameter regulated by the head."
+        },
+        "measured_at": {
+          "name": "Measured at",
+          "description": "When the test was done. Defaults to now."
+        },
+        "test": {
+          "name": "Water test",
+          "description": "Id of the water test of the catalog the amount of reagent was read with. Defaults to the test selected on the head."
+        },
+        "amount": {
+          "name": "Reagent used",
+          "description": "Amount of reagent used (mL or drops, as the test counts); the value is worked out with the table of the test."
+        }
+      }
+    },
+    "update_measurement": {
+      "name": "Update measurement",
+      "description": "Correct a test result of a Reefdoser EVO channel (its value, its date); the proposal is computed again.",
+      "fields": {
+        "entity_id": {
+          "name": "Channel",
+          "description": "A regulation entity of the channel (its last test result, for example)."
+        },
+        "measured_at": {
+          "name": "Measured at",
+          "description": "When the result to change was taken, as listed in the measurements attribute of the last test result."
+        },
+        "value": {
+          "name": "Value",
+          "description": "Corrected value, in the unit of the parameter."
+        },
+        "new_measured_at": {
+          "name": "New date",
+          "description": "The corrected date of the result (unchanged when empty)."
+        },
+        "parameter": {
+          "name": "Parameter",
+          "description": "Measured parameter. Defaults to the parameter regulated by the head."
+        }
+      }
+    },
+    "delete_measurement": {
+      "name": "Delete measurement",
+      "description": "Remove a test result of a Reefdoser EVO channel (a test done wrong); the proposal is computed again.",
+      "fields": {
+        "entity_id": {
+          "name": "Channel",
+          "description": "A regulation entity of the channel (its last test result, for example)."
+        },
+        "measured_at": {
+          "name": "Measured at",
+          "description": "When the result to change was taken, as listed in the measurements attribute of the last test result."
+        },
+        "parameter": {
+          "name": "Parameter",
+          "description": "Measured parameter. Defaults to the parameter regulated by the head."
         }
       }
     }

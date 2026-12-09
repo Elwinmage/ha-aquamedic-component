@@ -209,3 +209,37 @@ def build_control_payload(
     if current is not None and current.hex() == encoded:
         return {}
     return {attr: encoded}
+
+
+def scale_doses(doses: list[dict[str, Any]], total: int) -> list[dict[str, int]]:
+    """The doses of a table brought to a daily ``total`` (whole mL), at their times.
+
+    Each dose keeps its share of the day (largest remainders get the mL the
+    rounding leaves), and every dose keeps at least 1 mL while the total
+    allows it: the times of the table stay as the user set them. Below one mL
+    per dose, the first doses of the day take what there is.
+
+    @raise ScheduleError: no dose to scale, or a total out of range
+    """
+    if not doses:
+        raise ScheduleError("the channel has no dose to scale: set its program first")
+    if not 1 <= total <= MAX_AMOUNT_ML:
+        raise ScheduleError(f"daily total {total} is outside 1-{MAX_AMOUNT_ML}")
+    ordered = sorted(doses, key=lambda d: int(d["time"]))
+    if total < len(ordered):
+        return [{"time": int(d["time"]), "amount_ml": 1} for d in ordered[:total]]
+    current = sum(max(int(d["amount_ml"]), 0) for d in ordered) or len(ordered)
+    # Every dose its 1 mL, the rest shared by weight
+    spare = total - len(ordered)
+    shares = [spare * (max(int(d["amount_ml"]), 0) or 1) / current for d in ordered]
+    amounts = [1 + int(share) for share in shares]
+    left = total - sum(amounts)
+    by_remainder = sorted(
+        range(len(ordered)), key=lambda i: (-(shares[i] - int(shares[i])), i)
+    )
+    for i in by_remainder[:left]:
+        amounts[i] += 1
+    return [
+        {"time": int(d["time"]), "amount_ml": amount}
+        for d, amount in zip(ordered, amounts, strict=True)
+    ]

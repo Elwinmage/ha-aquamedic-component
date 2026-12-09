@@ -65,12 +65,7 @@ TEXT: dict[str, dict[str, Any]] = {
         ),
         "table_head": "| Pump | Task | Default | Range |",
         "blueprint_title": "Notifications",
-        "blueprint": (
-            "The integration never notifies by itself, on purpose. The "
-            "**Aqua Medic watch** blueprint shipped with the repository does "
-            "it, and also covers hardware faults and offline pumps. Click the "
-            "button below and confirm the import in Home Assistant:"
-        ),
+        "blueprint": "The integration never notifies by itself, on purpose. The **Aqua Medic watch** blueprint does it, and also covers hardware faults and offline pumps. The integration installs it when Home Assistant starts, in its language, in `blueprints/automation/aquamedic/`, and keeps it up to date (a copy you edit is left alone). To import it yourself instead, use the button below:",
         "blueprint_fr": (
             "A French version is available as [`aquamedic_alerts.fr.yaml`]"
             f"({BLUEPRINT_DIR}/aquamedic_alerts.fr.yaml)."
@@ -108,13 +103,7 @@ TEXT: dict[str, dict[str, Any]] = {
         ),
         "table_head": "| Pompe | Tâche | Défaut | Plage |",
         "blueprint_title": "Notifications",
-        "blueprint": (
-            "L'intégration ne notifie jamais d'elle-même, volontairement. "
-            "C'est le rôle du blueprint **Aqua Medic watch** livré avec le "
-            "dépôt, qui couvre aussi les défauts matériels et les pompes hors "
-            "ligne. Cliquez sur le bouton ci-dessous et confirmez l'import "
-            "dans Home Assistant :"
-        ),
+        "blueprint": "L'intégration ne notifie jamais d'elle-même, volontairement. C'est le rôle du blueprint **Aqua Medic watch**, qui couvre aussi les défauts matériels et les pompes hors ligne. L'intégration l'installe au démarrage de Home Assistant, dans sa langue, dans `blueprints/automation/aquamedic/`, et le tient à jour (une copie que vous modifiez n'est plus touchée). Pour l'importer vous-même, utilisez le bouton ci-dessous :",
         "blueprint_fr": (
             "Une version française est disponible : [`aquamedic_alerts.fr.yaml`]"
             f"({BLUEPRINT_DIR}/aquamedic_alerts.fr.yaml)."
@@ -152,13 +141,7 @@ TEXT: dict[str, dict[str, Any]] = {
         ),
         "table_head": "| Pumpe | Aufgabe | Standard | Bereich |",
         "blueprint_title": "Benachrichtigungen",
-        "blueprint": (
-            "Die Integration benachrichtigt absichtlich nie selbst. Das "
-            "übernimmt der mitgelieferte Blueprint **Aqua Medic watch**, der "
-            "auch Hardwarefehler und Offline-Pumpen abdeckt. Klicken Sie auf "
-            "die Schaltfläche unten und bestätigen Sie den Import in Home "
-            "Assistant:"
-        ),
+        "blueprint": "Die Integration benachrichtigt bewusst nie selbst. Das übernimmt der Blueprint **Aqua Medic watch**, der auch Hardwarefehler und Pumpen ohne Verbindung abdeckt. Die Integration installiert ihn beim Start von Home Assistant, in dessen Sprache, unter `blueprints/automation/aquamedic/` und hält ihn aktuell (eine von Ihnen geänderte Kopie bleibt unberührt). Um ihn selbst zu importieren, nutzen Sie die Schaltfläche unten:",
         "blueprint_fr": (
             "Eine französische Fassung liegt als [`aquamedic_alerts.fr.yaml`]"
             f"({BLUEPRINT_DIR}/aquamedic_alerts.fr.yaml) bei."
@@ -196,13 +179,7 @@ TEXT: dict[str, dict[str, Any]] = {
         ),
         "table_head": "| Bomba | Tarea | Por defecto | Rango |",
         "blueprint_title": "Notificaciones",
-        "blueprint": (
-            "La integración nunca notifica por sí misma, a propósito. De eso se "
-            "encarga el blueprint **Aqua Medic watch** incluido en el "
-            "repositorio, que también cubre los fallos de hardware y las bombas "
-            "sin conexión. Pulsa el botón siguiente y confirma la importación "
-            "en Home Assistant:"
-        ),
+        "blueprint": "La integración nunca notifica por sí misma, a propósito. Lo hace el blueprint **Aqua Medic watch**, que también cubre los fallos de hardware y las bombas desconectadas. La integración lo instala al arrancar Home Assistant, en su idioma, en `blueprints/automation/aquamedic/`, y lo mantiene al día (una copia que usted modifique no se toca). Para importarlo usted mismo, use el botón de abajo:",
         "blueprint_fr": (
             "Hay una versión en francés: [`aquamedic_alerts.fr.yaml`]"
             f"({BLUEPRINT_DIR}/aquamedic_alerts.fr.yaml)."
@@ -240,12 +217,7 @@ TEXT: dict[str, dict[str, Any]] = {
         ),
         "table_head": "| Pompa | Attività | Predefinito | Intervallo |",
         "blueprint_title": "Notifiche",
-        "blueprint": (
-            "L'integrazione non notifica mai da sola, di proposito. Se ne "
-            "occupa il blueprint **Aqua Medic watch** incluso nel repository, "
-            "che copre anche i guasti hardware e le pompe offline. Clicca il "
-            "pulsante qui sotto e conferma l'importazione in Home Assistant:"
-        ),
+        "blueprint": "L'integrazione non invia mai notifiche da sola, di proposito. Lo fa il blueprint **Aqua Medic watch**, che copre anche i guasti hardware e le pompe offline. L'integrazione lo installa all'avvio di Home Assistant, nella sua lingua, in `blueprints/automation/aquamedic/`, e lo tiene aggiornato (una copia che modificate non viene toccata). Per importarlo voi stessi, usate il pulsante qui sotto:",
         "blueprint_fr": (
             "È disponibile una versione francese: [`aquamedic_alerts.fr.yaml`]"
             f"({BLUEPRINT_DIR}/aquamedic_alerts.fr.yaml)."
@@ -283,12 +255,7 @@ TEXT: dict[str, dict[str, Any]] = {
         ),
         "table_head": "| Pomp | Taak | Standaard | Bereik |",
         "blueprint_title": "Meldingen",
-        "blueprint": (
-            "De integratie stuurt met opzet nooit zelf meldingen. Dat doet de "
-            "meegeleverde blueprint **Aqua Medic watch**, die ook "
-            "hardwarefouten en offline pompen afdekt. Klik op de knop "
-            "hieronder en bevestig de import in Home Assistant:"
-        ),
+        "blueprint": "De integratie stuurt bewust nooit zelf meldingen. Dat doet de blueprint **Aqua Medic watch**, die ook hardwarefouten en offline pompen dekt. De integratie installeert hem bij het starten van Home Assistant, in de taal ervan, in `blueprints/automation/aquamedic/`, en houdt hem bij (een kopie die u wijzigt, blijft ongemoeid). Om hem zelf te importeren, gebruikt u de knop hieronder:",
         "blueprint_fr": (
             "Een Franse versie is beschikbaar als [`aquamedic_alerts.fr.yaml`]"
             f"({BLUEPRINT_DIR}/aquamedic_alerts.fr.yaml)."
@@ -324,12 +291,7 @@ TEXT: dict[str, dict[str, Any]] = {
         ),
         "table_head": "| Pompa | Zadanie | Domyślnie | Zakres |",
         "blueprint_title": "Powiadomienia",
-        "blueprint": (
-            "Integracja celowo nigdy nie powiadamia sama. Robi to blueprint "
-            "**Aqua Medic watch** dołączony do repozytorium, który obejmuje "
-            "także awarie sprzętowe i pompy offline. Kliknij przycisk poniżej i "
-            "potwierdź import w Home Assistant:"
-        ),
+        "blueprint": "Integracja celowo nigdy sama nie wysyła powiadomień. Robi to blueprint **Aqua Medic watch**, który obejmuje też usterki sprzętu i pompy offline. Integracja instaluje go przy starcie Home Assistant, w jego języku, w `blueprints/automation/aquamedic/`, i utrzymuje aktualnym (zmieniona przez Ciebie kopia pozostaje nietknięta). Aby zaimportować go samodzielnie, użyj przycisku poniżej:",
         "blueprint_fr": (
             "Dostępna jest wersja francuska: [`aquamedic_alerts.fr.yaml`]"
             f"({BLUEPRINT_DIR}/aquamedic_alerts.fr.yaml)."
@@ -366,12 +328,7 @@ TEXT: dict[str, dict[str, Any]] = {
         ),
         "table_head": "| Bomba | Tarefa | Predefinição | Intervalo |",
         "blueprint_title": "Notificações",
-        "blueprint": (
-            "A integração nunca notifica sozinha, de propósito. Isso é feito "
-            "pelo blueprint **Aqua Medic watch** incluído no repositório, que "
-            "cobre também as falhas de hardware e as bombas offline. Clique no "
-            "botão abaixo e confirme a importação no Home Assistant:"
-        ),
+        "blueprint": "A integração nunca notifica por si só, de propósito. Fá-lo o blueprint **Aqua Medic watch**, que cobre também as falhas de hardware e as bombas offline. A integração instala-o no arranque do Home Assistant, no seu idioma, em `blueprints/automation/aquamedic/`, e mantém-no atualizado (uma cópia que modifique não é tocada). Para o importar você mesmo, use o botão abaixo:",
         "blueprint_fr": (
             "Está disponível uma versão francesa: [`aquamedic_alerts.fr.yaml`]"
             f"({BLUEPRINT_DIR}/aquamedic_alerts.fr.yaml)."

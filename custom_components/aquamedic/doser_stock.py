@@ -400,6 +400,10 @@ class DoserTracker:
                     )
                     if volume:
                         self._store.consume(did, channel, volume)
+                        # What the assisted dosing counts as dosed
+                        regulator = getattr(self._coordinator, "regulation", None)
+                        if regulator is not None:
+                            regulator.log_dosed(did, channel, now, volume)
         self._store.set_last_tick(now)
         # Every minute: the doses due today move with the clock
         for did, _dev, _channels in dosers:

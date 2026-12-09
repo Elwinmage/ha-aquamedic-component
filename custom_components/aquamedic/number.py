@@ -24,6 +24,7 @@ from .const import (
     SMARTDRIFT_PRODUCT_KEY,
 )
 from .coordinator import AquaMedicCoordinator
+from .dose_regulation_entities import regulation_entities
 from .doser import CHANNEL_COUNT, channel_count, channels_of, interval_attr
 from .doser_stock import MAX_CONTAINER_ML, MAX_STOCK_ALERT_DAYS
 from .entity import AquaMedicDoserEntity, AquaMedicEntity, AquaMedicMaintenanceEntity
@@ -248,6 +249,8 @@ async def async_setup_entry(
         role = get_store(coordinator).get_role(did)
         for task in tasks_for_device(dev.product_key, role):
             entities.append(AquaMedicMaintenanceIntervalNumber(coordinator, did, task))
+    # Assisted dosing of the channels of the dosing pumps
+    entities.extend(regulation_entities(coordinator, "number"))
     async_add_entities(entities)
 
 

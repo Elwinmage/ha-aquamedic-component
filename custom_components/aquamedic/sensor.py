@@ -18,6 +18,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import AquaMedicCoordinator
+from .dose_regulation_entities import regulation_entities
 from .doser import (
     DOSE_SLOT_COUNT,
     channel_count,
@@ -100,6 +101,8 @@ async def async_setup_entry(
         entities.append(
             AquaMedicScheduleSensor(coordinator, did, SCHEDULE_DESCRIPTION, layout)
         )
+    # Assisted dosing of the channels of the dosing pumps
+    entities.extend(regulation_entities(coordinator, "sensor"))
     async_add_entities(entities)
 
 

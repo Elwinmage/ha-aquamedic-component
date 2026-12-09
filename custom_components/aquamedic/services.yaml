@@ -36,3 +36,98 @@ set_doser_schedule:
       example: '[{"time": "15:15", "amount_ml": 2}, {"time": "21:00", "amount_ml": 2}]'
       selector:
         object:
+
+# Assisted dosing of a Reefdoser EVO channel: record, correct or remove a test
+# result. The channel is named by one of its regulation entities.
+record_measurement:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          filter:
+            integration: aquamedic
+            domain: sensor
+    value:
+      required: false
+      example: 8.2
+      selector:
+        number:
+          min: 0
+          max: 2000
+          step: 0.01
+          mode: box
+    parameter:
+      required: false
+      example: kh
+      selector:
+        text:
+    measured_at:
+      required: false
+      selector:
+        datetime:
+    test:
+      required: false
+      example: red-sea-foundation-pro-kh
+      selector:
+        text:
+    amount:
+      required: false
+      example: 0.4
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 0.01
+          mode: box
+
+update_measurement:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          filter:
+            integration: aquamedic
+            domain: sensor
+    measured_at:
+      required: true
+      selector:
+        datetime:
+    value:
+      required: false
+      example: 8.2
+      selector:
+        number:
+          min: 0
+          max: 2000
+          step: 0.01
+          mode: box
+    new_measured_at:
+      required: false
+      selector:
+        datetime:
+    parameter:
+      required: false
+      example: kh
+      selector:
+        text:
+
+delete_measurement:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          filter:
+            integration: aquamedic
+            domain: sensor
+    measured_at:
+      required: true
+      selector:
+        datetime:
+    parameter:
+      required: false
+      example: kh
+      selector:
+        text:

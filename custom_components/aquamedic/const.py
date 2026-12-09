@@ -208,3 +208,6 @@ REEFDOSER_EVO5_PRODUCT_KEY = "0c50e51476964bc18bf8efd9a7b5fc87"
 # scripts/devices_datapoints/), and the layout matches what the
 # Aqua-Medic-Local project reads from the pump on the local network.
 REEFDOSER_EVO3_PRODUCT_KEY = "87c15434fa4b4f18a83e79e8890f2843"
+
+# Repositories whose blueprints, imported by URL, are kept up to date
+BLUEPRINT_SOURCES: tuple[str, ...] = ("ha-aquamedic-component",)

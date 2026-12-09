@@ -4,18 +4,27 @@ from __future__ import annotations
 
 import logging
 import re
+from datetime import datetime
 from typing import Any
 
-from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 
 from .client import AquaMedicAuthError, AquaMedicConnectionError
 from .compat import vol
 from .const import DOMAIN
 from .coordinator import AquaMedicCoordinator
+from .dose_regulation import DoseRegulator, get_regulator
 from .doser import build_control_payload as build_doser_payload
 from .schedule import ScheduleError, build_control_payload, layout_for
 
@@ -23,6 +32,14 @@ _LOGGER = logging.getLogger(__name__)
 
 SERVICE_SET_SCHEDULE = "set_schedule"
 SERVICE_SET_DOSER_SCHEDULE = "set_doser_schedule"
+SERVICE_RECORD_MEASUREMENT = "record_measurement"
+SERVICE_UPDATE_MEASUREMENT = "update_measurement"
+SERVICE_DELETE_MEASUREMENT = "delete_measurement"
+_MEASUREMENT_SERVICES = (
+    SERVICE_RECORD_MEASUREMENT,
+    SERVICE_UPDATE_MEASUREMENT,
+    SERVICE_DELETE_MEASUREMENT,
+)
 
 ATTR_ENTITY_ID = "entity_id"
 ATTR_DEVICE_ID = "device_id"
@@ -210,6 +227,109 @@ async def _async_set_doser_schedule(hass: HomeAssistant, call: ServiceCall) -> N
         _LOGGER.debug("Dose schedule written to %s (%s)", did, ", ".join(payload))
 
 
+# Unique_id of a regulation entity: "<did>_regulation_<what>_<channel>".
+_REGULATION_UNIQUE_RE = re.compile(
+    r"^(?P<did>.+)_regulation_[a-z_]+_(?P<channel>[1-5])$"
+)
+
+_ENTITY = vol.All(cv.ensure_list, vol.Length(min=1, max=1), [cv.entity_id])
+
+RECORD_MEASUREMENT_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_ENTITY_ID): _ENTITY,
+        vol.Optional("value"): vol.Coerce(float),
+        vol.Optional("test"): cv.string,
+        vol.Optional("amount"): vol.Coerce(float),
+        vol.Optional("parameter"): cv.string,
+        vol.Optional("measured_at"): cv.string,
+    }
+)
+UPDATE_MEASUREMENT_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_ENTITY_ID): _ENTITY,
+        vol.Required("measured_at"): cv.string,
+        vol.Optional("value"): vol.Coerce(float),
+        vol.Optional("new_measured_at"): cv.string,
+        vol.Optional("parameter"): cv.string,
+    }
+)
+DELETE_MEASUREMENT_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_ENTITY_ID): _ENTITY,
+        vol.Required("measured_at"): cv.string,
+        vol.Optional("parameter"): cv.string,
+    }
+)
+
+
+def _parse_at(value: Any) -> datetime:
+    """A date of the datetime selector (local, no offset) or an ISO one.
+
+    @raise ValueError: not a date
+    """
+    parsed = dt_util.parse_datetime(str(value))
+    if parsed is None:
+        raise ValueError(f"invalid date {value!r}")
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=dt_util.get_default_time_zone())
+    return dt_util.as_local(parsed)
+
+
+def _regulated_channel(
+    hass: HomeAssistant, entity_id: str
+) -> tuple[DoseRegulator, str, int]:
+    """Regulator, pump and channel of a regulation entity.
+
+    @raise ValueError: not a regulation entity of a dosing pump
+    """
+    entry = er.async_get(hass).async_get(entity_id)
+    match = (
+        _REGULATION_UNIQUE_RE.match(entry.unique_id)
+        if entry is not None and entry.platform == DOMAIN
+        else None
+    )
+    if entry is None or match is None:
+        raise ValueError(f"{entity_id} is not a regulation entity of a Reefdoser")
+    coordinator = _coordinators(hass).get(entry.config_entry_id or "")
+    regulator = get_regulator(coordinator)
+    if regulator is None:
+        raise ValueError("Regulation unavailable")
+    return regulator, match["did"], int(match["channel"])
+
+
+async def _async_measurement(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
+    """Record, correct or remove a test result of a channel."""
+    try:
+        regulator, did, channel = _regulated_channel(hass, call.data[ATTR_ENTITY_ID][0])
+        parameter = call.data.get("parameter")
+        if call.service == SERVICE_RECORD_MEASUREMENT:
+            at = call.data.get("measured_at")
+            result = await regulator.async_record(
+                did,
+                channel,
+                call.data.get("value"),
+                parameter,
+                None if at is None else _parse_at(at),
+                call.data.get("test"),
+                call.data.get("amount"),
+            )
+            return {"ok": True, **result}
+        at = _parse_at(call.data["measured_at"])
+        if call.service == SERVICE_UPDATE_MEASUREMENT:
+            new_at = call.data.get("new_measured_at")
+            return await regulator.async_update_measurement(
+                did,
+                channel,
+                at,
+                call.data.get("value"),
+                None if new_at is None else _parse_at(new_at),
+                parameter,
+            )
+        return await regulator.async_delete_measurement(did, channel, at, parameter)
+    except (KeyError, TypeError, ValueError) as err:
+        return {"ok": False, "error": str(err)}
+
+
 @callback
 def async_register_services(hass: HomeAssistant) -> None:
     """Register the integration services (idempotent)."""
@@ -235,10 +355,30 @@ def async_register_services(hass: HomeAssistant) -> None:
         schema=SET_DOSER_SCHEDULE_SCHEMA,
     )
 
+    async def _handle_measurement(call: ServiceCall) -> ServiceResponse:
+        return await _async_measurement(hass, call)
+
+    for service, schema in (
+        (SERVICE_RECORD_MEASUREMENT, RECORD_MEASUREMENT_SCHEMA),
+        (SERVICE_UPDATE_MEASUREMENT, UPDATE_MEASUREMENT_SCHEMA),
+        (SERVICE_DELETE_MEASUREMENT, DELETE_MEASUREMENT_SCHEMA),
+    ):
+        hass.services.async_register(
+            DOMAIN,
+            service,
+            _handle_measurement,
+            schema=schema,
+            supports_response=SupportsResponse.OPTIONAL,
+        )
+
 
 @callback
 def async_unregister_services(hass: HomeAssistant) -> None:
     """Remove the integration services once no config entry is left."""
-    for service in (SERVICE_SET_SCHEDULE, SERVICE_SET_DOSER_SCHEDULE):
+    for service in (
+        SERVICE_SET_SCHEDULE,
+        SERVICE_SET_DOSER_SCHEDULE,
+        *_MEASUREMENT_SERVICES,
+    ):
         if hass.services.has_service(DOMAIN, service):
             hass.services.async_remove(DOMAIN, service)

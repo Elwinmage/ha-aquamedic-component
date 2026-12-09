@@ -139,6 +139,15 @@
       },
       "maint_skimmer_needle_wheel_replace": {
         "name": "Nadelrad und Lager ersetzen"
+      },
+      "regulation_record": {
+        "name": "Kanal {channel} Testergebnis speichern"
+      },
+      "regulation_apply": {
+        "name": "Kanal {channel} Vorgeschlagene Dosis übernehmen"
+      },
+      "regulation_dismiss": {
+        "name": "Kanal {channel} Vorgeschlagene Dosis verwerfen"
       }
     },
     "switch": {
@@ -255,6 +264,33 @@
         "state": {
           "none": "Keine"
         }
+      },
+      "regulation_mode": {
+        "name": "Kanal {channel} Dosierregelung",
+        "state": {
+          "off": "Aus",
+          "assisted": "Assistierte Dosierung"
+        }
+      },
+      "regulation_parameter": {
+        "name": "Kanal {channel} Geregelter Parameter",
+        "state": {
+          "kh": "KH / Alkalinität",
+          "ca": "Calcium",
+          "mg": "Magnesium",
+          "k": "Kalium",
+          "no3": "Nitrat",
+          "po4": "Phosphat",
+          "i": "Jod",
+          "fe": "Eisen",
+          "salinity": "Salinität"
+        }
+      },
+      "regulation_test_kit": {
+        "name": "Kanal {channel} Testkit",
+        "state": {
+          "manual": "Manuelle Eingabe"
+        }
       }
     },
     "number": {
@@ -323,6 +359,30 @@
       },
       "doser_stock_alert_days": {
         "name": "Vorratswarnung"
+      },
+      "regulation_target": {
+        "name": "Kanal {channel} Regelziel"
+      },
+      "regulation_potency": {
+        "name": "Kanal {channel} Wirkstärke des Zusatzes"
+      },
+      "regulation_tolerance": {
+        "name": "Kanal {channel} Regeltoleranz"
+      },
+      "regulation_tank_volume": {
+        "name": "Kanal {channel} Wasservolumen des Beckens"
+      },
+      "regulation_max_change": {
+        "name": "Kanal {channel} Max. Dosisänderung"
+      },
+      "regulation_correction_days": {
+        "name": "Kanal {channel} Korrekturzeitraum"
+      },
+      "regulation_measurement": {
+        "name": "Kanal {channel} Testergebnis"
+      },
+      "regulation_reagent": {
+        "name": "Kanal {channel} Verbrauchtes Reagenz"
       }
     },
     "binary_sensor": {
@@ -370,6 +430,30 @@
       },
       "doser_doses_today": {
         "name": "Kanal {channel} Dosen heute"
+      },
+      "regulation_status": {
+        "name": "Kanal {channel} Regelstatus",
+        "state": {
+          "off": "Aus",
+          "not_configured": "Nicht konfiguriert",
+          "waiting_data": "Warte auf Daten",
+          "in_range": "Im Zielbereich",
+          "proposal": "Neue Dosis vorgeschlagen",
+          "dose_confirmed": "Aktuelle Dosis bestätigt",
+          "retest_suggested": "Neuer Test empfohlen"
+        }
+      },
+      "regulation_proposed_dose": {
+        "name": "Kanal {channel} Vorgeschlagene Tagesdosis"
+      },
+      "regulation_consumption": {
+        "name": "Kanal {channel} Verbrauch"
+      },
+      "regulation_last_measurement": {
+        "name": "Kanal {channel} Letztes Testergebnis"
+      },
+      "regulation_tank_volume_used": {
+        "name": "Kanal {channel} Verwendetes Wasservolumen"
       }
     }
   },
@@ -403,6 +487,80 @@
         "doses": {
           "name": "Dosierungen",
           "description": "Liste der Dosierungen (höchstens 24), jeweils mit time (HH:MM oder Minuten seit Mitternacht) und amount_ml (ganze ml). Eine leere Liste löscht das Programm. Zwei Dosierungen dürfen nicht in derselben Minute liegen."
+        }
+      }
+    },
+    "record_measurement": {
+      "name": "Messung erfassen",
+      "description": "Erfasst ein Testergebnis für einen Kanal des Reefdoser EVO: Im assistierten Dosieren wird eine neue Tagesdosis vorgeschlagen.",
+      "fields": {
+        "entity_id": {
+          "name": "Kanal",
+          "description": "Eine Regelungs-Entität des Kanals (zum Beispiel sein letztes Testergebnis)."
+        },
+        "value": {
+          "name": "Wert",
+          "description": "Messwert in der Einheit des Parameters (dKH, ppm, ppt). Nicht nötig mit einer Reagenzmenge."
+        },
+        "parameter": {
+          "name": "Parameter",
+          "description": "Gemessener Parameter. Standardmäßig der vom Kopf geregelte."
+        },
+        "measured_at": {
+          "name": "Gemessen am",
+          "description": "Zeitpunkt des Tests. Standardmäßig jetzt."
+        },
+        "test": {
+          "name": "Wassertest",
+          "description": "ID des Wassertests aus dem Katalog, mit dem die Reagenzmenge abgelesen wurde. Standard: der am Kopf gewählte Test."
+        },
+        "amount": {
+          "name": "Verbrauchtes Reagenz",
+          "description": "Verbrauchte Reagenzmenge (mL oder Tropfen, je nach Test); der Wert wird mit der Tabelle des Tests berechnet."
+        }
+      }
+    },
+    "update_measurement": {
+      "name": "Messung korrigieren",
+      "description": "Korrigiert ein Testergebnis eines Kanals des Reefdoser EVO (Wert, Datum); der Vorschlag wird neu berechnet.",
+      "fields": {
+        "entity_id": {
+          "name": "Kanal",
+          "description": "Eine Regelungs-Entität des Kanals (zum Beispiel sein letztes Testergebnis)."
+        },
+        "measured_at": {
+          "name": "Gemessen am",
+          "description": "Zeitpunkt des zu ändernden Ergebnisses, wie im Attribut measurements des letzten Testergebnisses aufgeführt."
+        },
+        "value": {
+          "name": "Wert",
+          "description": "Korrigierter Wert in der Einheit des Parameters."
+        },
+        "new_measured_at": {
+          "name": "Neues Datum",
+          "description": "Das korrigierte Datum des Ergebnisses (leer: unverändert)."
+        },
+        "parameter": {
+          "name": "Parameter",
+          "description": "Gemessener Parameter. Standardmäßig der vom Kopf geregelte."
+        }
+      }
+    },
+    "delete_measurement": {
+      "name": "Messung löschen",
+      "description": "Entfernt ein Testergebnis eines Kanals des Reefdoser EVO (fehlerhafter Test); der Vorschlag wird neu berechnet.",
+      "fields": {
+        "entity_id": {
+          "name": "Kanal",
+          "description": "Eine Regelungs-Entität des Kanals (zum Beispiel sein letztes Testergebnis)."
+        },
+        "measured_at": {
+          "name": "Gemessen am",
+          "description": "Zeitpunkt des zu ändernden Ergebnisses, wie im Attribut measurements des letzten Testergebnisses aufgeführt."
+        },
+        "parameter": {
+          "name": "Parameter",
+          "description": "Gemessener Parameter. Standardmäßig der vom Kopf geregelte."
         }
       }
     }

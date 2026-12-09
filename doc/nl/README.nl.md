@@ -352,6 +352,11 @@ data:
 
 > De pomp antwoordt ook op het lokale netwerk (zie **Toegang via het lokale netwerk** verderop): de EVO 3 en de EVO 5 worden lokaal uitgelezen en bediend (aan/uit, handmatig laten lopen, interval en doseerprogramma van elk kanaal). Deze bedieningen zijn alleen op een echte EVO 3 gecontroleerd.
 
+
+#### Geassisteerd doseren
+
+Net als een ReefDose-kop van [ha-reefbeat-component](https://github.com/Elwinmage/ha-reefbeat-component) kan elk kanaal zijn dagdosis voorstellen op basis van uw testresultaten. Zet de dosisregeling op *Geassisteerd doseren*, kies de parameter en het doel, geef de sterkte van het supplement (wat 1 mL in 100 L verhoogt) en het watervolume op (of laat het komen van het ReefTank-aquarium waarin de pomp staat). Leg na elke test het resultaat vast (of `aquamedic.record_measurement`): de integratie schat het verbruik uit de door de tabellen gedoseerde volumes en stelt een dosis voor, die bij toepassen de dosistabel op dezelfde tijden schaalt, in hele mL. Binnen 5 % van de huidige dosis wordt de huidige dosis bevestigd. In ReefTank vastgelegde tests komen meteen bij het kanaal; `aquamedic.update_measurement` en `aquamedic.delete_measurement` corrigeren of verwijderen een resultaat.
+
 ---
 
 ## Met ha-reef-card
@@ -384,7 +389,7 @@ De DC Runner-opvoerpomp en de DC Skimmer delen dezelfde firmware en dezelfde Giz
 
 ### Meldingen
 
-De integratie stuurt met opzet nooit zelf meldingen. Dat doet de meegeleverde blueprint **Aqua Medic watch**, die ook hardwarefouten en offline pompen afdekt. Klik op de knop hieronder en bevestig de import in Home Assistant:
+De integratie stuurt bewust nooit zelf meldingen. Dat doet de blueprint **Aqua Medic watch**, die ook hardwarefouten en offline pompen dekt. De integratie installeert hem bij het starten van Home Assistant, in de taal ervan, in `blueprints/automation/aquamedic/`, en houdt hem bij (een kopie die u wijzigt, blijft ongemoeid). Om hem zelf te importeren, gebruikt u de knop hieronder:
 
 [![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FElwinmage%2Fha-aquamedic-component%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Faquamedic_alerts.en.yaml)
 

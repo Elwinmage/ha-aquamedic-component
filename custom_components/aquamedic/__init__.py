@@ -12,9 +12,11 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
-from .catalog_runtime import async_setup_catalog, async_unload_catalog
+from .blueprint_install import async_install as async_install_blueprints
+from .catalog_sections import async_setup_catalogs, async_unload_catalogs
 from .client import AquaMedicAuthError, AquaMedicClient, AquaMedicConnectionError
 from .const import (
+    BLUEPRINT_SOURCES,
     CONF_ACCESS_TOKEN,
     CONF_API_MODE,
     CONF_DEVICE_LIST_API,
@@ -33,12 +35,12 @@ from .const import (
 )
 from .coordinator import AquaMedicCoordinator
 from .datapoints import load_documents
+from .dose_regulation import DoseRegulator, RegulationStore, get_regulator
 from .doser import channel_count
 from .doser_stock import DoserStore, DoserTracker
 from .local_client import LocalOnlyClient
 from .maintenance import MaintenanceStore
 from .services import async_register_services, async_unregister_services
-from .supplements import CATALOG
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -60,6 +62,8 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the integration services."""
     async_register_services(hass)
+    # The automation blueprints shipped with the integration
+    await async_install_blueprints(hass, DOMAIN, BLUEPRINT_SOURCES)
     return True
 
 
@@ -240,8 +244,14 @@ async def _async_finish_setup(
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     if _has_doser(coordinator):
-        # The supplements catalog (bottles of the heads) and the stock follow-up
-        await async_setup_catalog(hass, entry, CATALOG)
+        # The catalogs (supplements of the heads, and the parameters and water
+        # tests of the assisted dosing) and the stock follow-up
+        await async_setup_catalogs(hass, entry)
+        regulation_store = RegulationStore(hass, entry.entry_id)
+        await regulation_store.async_load()
+        regulator = DoseRegulator(hass, coordinator, regulation_store)
+        coordinator.regulation = regulator
+        await regulator.async_start()
         tracker = DoserTracker(hass, coordinator, doser_store)
         tracker.async_start()
         coordinator.doser_tracker = tracker
@@ -271,7 +281,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         store = getattr(coordinator, "doser_store", None)
         if store is not None:
             await store.async_flush()
-        await async_unload_catalog(hass, entry, CATALOG)
+        regulator = get_regulator(coordinator)
+        if regulator is not None:
+            regulator.async_stop()
+            await regulator.store.async_save()
+        await async_unload_catalogs(hass, entry)
         if not hass.data[DOMAIN]:
             async_unregister_services(hass)
     return unload_ok

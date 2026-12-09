@@ -112,6 +112,8 @@ class AquaMedicCoordinator(DataUpdateCoordinator[dict[str, AquaMedicDeviceData]]
         # attached by async_setup_entry like the maintenance store
         self.doser_store: Any = None
         self.doser_tracker: Any = None
+        # Assisted dosing of the channels (dose_regulation.py)
+        self.regulation: Any = None
         # Local state: did → bool (0-10V mode active)
         self._control_0_10v: dict[str, bool] = {}
         # Values written but not confirmed by the cloud yet:

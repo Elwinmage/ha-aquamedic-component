@@ -19,6 +19,7 @@ from .const import (
     SMARTDRIFT_PRODUCT_KEY,
 )
 from .coordinator import AquaMedicCoordinator
+from .dose_regulation_entities import regulation_entities
 from .doser import CHANNEL_COUNT, channel_count, channels_of
 from .entity import AquaMedicDoserEntity, AquaMedicEntity, ReefRoleMixin
 from .maintenance import (
@@ -164,6 +165,8 @@ async def async_setup_entry(
         # so the role can only come from the user (see maintenance.py).
         if role_is_user_defined(dev.product_key):
             entities.append(AquaMedicPumpRoleSelect(coordinator, did))
+    # Assisted dosing of the channels of the dosing pumps
+    entities.extend(regulation_entities(coordinator, "select"))
     async_add_entities(entities)
 
 

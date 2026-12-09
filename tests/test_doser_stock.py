@@ -9,6 +9,7 @@ import pytest
 from homeassistant.util import dt as dt_util
 
 from custom_components.aquamedic import doser_stock
+from custom_components.aquamedic.dose_regulation import DoseRegulator
 from custom_components.aquamedic.doser import DOSE_TABLE_LEN, encode_table
 from custom_components.aquamedic.doser_stock import (
     DEFAULT_STOCK_ALERT_DAYS,
@@ -316,7 +317,7 @@ async def test_entry_with_a_doser(hass):
     coordinator.data = {DOSER_DID: _doser()}
     with (
         patch(
-            "custom_components.aquamedic.async_setup_catalog", new_callable=AsyncMock
+            "custom_components.aquamedic.async_setup_catalogs", new_callable=AsyncMock
         ) as setup_catalog,
         patch(
             "homeassistant.config_entries.ConfigEntries.async_forward_entry_setups",
@@ -328,10 +329,12 @@ async def test_entry_with_a_doser(hass):
     setup_catalog.assert_awaited_once()
     assert isinstance(coordinator.doser_store, DoserStore)
     assert isinstance(coordinator.doser_tracker, DoserTracker)
+    # The assisted dosing of the channels
+    assert isinstance(coordinator.regulation, DoseRegulator)
 
     with (
         patch(
-            "custom_components.aquamedic.async_unload_catalog", new_callable=AsyncMock
+            "custom_components.aquamedic.async_unload_catalogs", new_callable=AsyncMock
         ) as unload_catalog,
         patch(
             "homeassistant.config_entries.ConfigEntries.async_unload_platforms",
@@ -346,6 +349,7 @@ async def test_entry_with_a_doser(hass):
     unload_catalog.assert_awaited_once()
     flush.assert_awaited_once()
     assert coordinator.doser_tracker._unsub is None
+    assert coordinator.regulation._unsubs == []
     assert "e1" not in hass.data[DOMAIN]
 
 

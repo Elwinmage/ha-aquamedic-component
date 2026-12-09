@@ -149,6 +149,30 @@ def pump_role_options() -> list[str]:
 # integration does not use for it).
 CATALOG_KEYS: dict[str, set[str]] = {"switch": {"catalog_auto_update"}}
 
+# Entities of the assisted dosing (dose_regulation_entities.py): built from
+# keys passed as arguments, which the literal scan cannot see
+REGULATION_KEYS: dict[str, set[str]] = {
+    "select": {"regulation_mode", "regulation_parameter", "regulation_test_kit"},
+    "number": {
+        "regulation_target",
+        "regulation_potency",
+        "regulation_tolerance",
+        "regulation_tank_volume",
+        "regulation_max_change",
+        "regulation_correction_days",
+        "regulation_measurement",
+        "regulation_reagent",
+    },
+    "button": {"regulation_record", "regulation_apply", "regulation_dismiss"},
+    "sensor": {
+        "regulation_status",
+        "regulation_proposed_dose",
+        "regulation_consumption",
+        "regulation_last_measurement",
+        "regulation_tank_volume_used",
+    },
+}
+
 
 def expected_keys() -> dict[str, set[str]]:
     """Build the full {platform: {translation_key}} expectation."""
@@ -161,7 +185,7 @@ def expected_keys() -> dict[str, set[str]]:
         if os.path.exists(path):
             expected[section] |= literal_translation_keys(path)
 
-    for section, keys in CATALOG_KEYS.items():
+    for section, keys in (*CATALOG_KEYS.items(), *REGULATION_KEYS.items()):
         expected[section] |= keys
 
     for tk, unit in maintenance_tasks():
