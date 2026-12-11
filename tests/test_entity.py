@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from custom_components.aquamedic.const import DOMAIN, SMARTDRIFT_PRODUCT_KEY
 from custom_components.aquamedic.entity import AquaMedicEntity, ReefRoleMixin
 from tests.conftest import MOCK_DID
+
+
+def device_info_dict(device_info: Any) -> dict[str, Any]:
+    """Read a DeviceInfo as a dict: a dataclass with as_dict() since HA 2026.12,
+    a TypedDict (already a dict) before; dict-style access is deprecated."""
+    as_dict = getattr(device_info, "as_dict", None)
+    return dict(as_dict() if callable(as_dict) else device_info)
 
 
 class _ConcreteEntity(AquaMedicEntity):
@@ -158,7 +167,7 @@ def test_resolve_model_id_ignores_unambiguous_product_keys():
 
 
 def test_device_info_has_no_model_id_for_a_smartdrift(entity, coordinator):
-    assert entity.device_info["model_id"] is None
+    assert device_info_dict(entity.device_info).get("model_id") is None
     # The role store is not even looked at for an unambiguous product key.
     assert getattr(coordinator, "maintenance", None) is None
 
