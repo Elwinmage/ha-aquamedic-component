@@ -35,7 +35,13 @@ from .const import (
 )
 from .coordinator import AquaMedicCoordinator
 from .datapoints import load_documents
-from .dose_regulation import DoseRegulator, RegulationStore, get_regulator
+from .dose_regulation import (
+    DoseRegulator,
+    RegulationStore,
+    async_register_advisor,
+    async_unregister_advisor,
+    get_regulator,
+)
 from .doser import channel_count
 from .doser_stock import DoserStore, DoserTracker
 from .local_client import LocalOnlyClient
@@ -252,6 +258,8 @@ async def _async_finish_setup(
         regulator = DoseRegulator(hass, coordinator, regulation_store)
         coordinator.regulation = regulator
         await regulator.async_start()
+        # Reeftank may ask the channels what dose a test it records leads to
+        async_register_advisor(hass)
         tracker = DoserTracker(hass, coordinator, doser_store)
         tracker.async_start()
         coordinator.doser_tracker = tracker
@@ -275,6 +283,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
         coordinator = hass.data[DOMAIN].pop(entry.entry_id, None)
+        async_unregister_advisor(hass)
         tracker = getattr(coordinator, "doser_tracker", None)
         if tracker is not None:
             tracker.async_stop()

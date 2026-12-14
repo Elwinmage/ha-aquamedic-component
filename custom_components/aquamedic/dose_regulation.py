@@ -64,12 +64,16 @@ from .doser import (
 )
 from .doser_stock import channel_doses, channel_interval, daily_average_ml
 from .regulation_core import (
+    DOSE_ADVISORS,
     REEFTANK_SOURCE,
     Measurement,
     Proposal,
+    apply_verdict,
     as_dict,
     as_list,
     confirmation,
+    dose_advice,
+    dose_moved,
     dosed_between,
     effect_per_ml,
     estimate_consumption,
@@ -79,8 +83,11 @@ from .regulation_core import (
     load_series,
     proposal_worth_it,
     propose_dose,
+    reeftank_factor,
     reeftank_linked,
+    split_advice_id,
 )
+from .supplements import supplement_by_uid
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -410,6 +417,12 @@ class RegulationStore:
     def notify(self) -> None:
         for listener in list(self._listeners):
             listener()
+
+
+def _own_unit(parameter: str) -> str | None:
+    """The unit the regulation counts a parameter in, None when unknown."""
+    known = PARAMETERS.get(parameter)
+    return known.unit if known is not None else None
 
 
 @callback
@@ -766,8 +779,12 @@ class DoseRegulator:
             return
         own = self.reeftank_chemistry(did, parameter)
         aquarium = own.attributes.get("aquarium") if own is not None else None
-        if not aquarium:
+        if own is None or not aquarium:
             return
+        if "value" in data:
+            # Back in the unit reeftank counts the parameter in
+            factor = reeftank_factor(own.attributes, _own_unit(parameter))
+            data = {**data, "value": round(data["value"] / factor, 9)}
         await self.hass.services.async_call(
             REEFTANK_DOMAIN,
             service,
@@ -818,7 +835,8 @@ class DoseRegulator:
     def _sync(self, did: str, parameter: str, state: State) -> bool:
         """Follow the results of reeftank (see regulation_core.follow_reeftank)."""
         changed, new = follow_reeftank(
-            self.store.series(did, parameter), listed_tests(state.attributes, parameter)
+            self.store.series(did, parameter),
+            listed_tests(state.attributes, parameter, _own_unit(parameter)),
         )
         regulated = self._regulated_channels(did, parameter)
         if not regulated:
@@ -943,6 +961,102 @@ class DoseRegulator:
         self.refresh_status(did, channel)
         await self._async_changed(did)
 
+    # ---- dose advice for reeftank ---------------------------------------
+
+    def _supplement_name(self, did: str, channel: int) -> str | None:
+        """What the channel doses, as the catalog names it."""
+        store = getattr(self.coordinator, "doser_store", None)
+        if store is None:
+            return None
+        known = supplement_by_uid(self.hass, store.get(did, channel).supplement)
+        name = known.get("fullname") if known is not None else None
+        return name if isinstance(name, str) and name else None
+
+    def _repropose_if_moved(self, did: str, channel: int) -> bool:
+        """Work the pending proposal of a channel out again when the dose of
+        its table is no longer the one it started from; whether it was."""
+        state = self.head_state(did, channel)
+        if not dose_moved(state.proposal, self.current_dose(did, channel)):
+            return False
+        self._propose(did, channel)
+        self.refresh_status(did, channel)
+        return True
+
+    def _pump_name(self, did: str) -> str:
+        dev = (self.coordinator.data or {}).get(did)
+        return str(dev.name) if dev is not None else did
+
+    async def async_advise(
+        self, aquarium_id: str, parameter: str
+    ) -> list[dict[str, Any]]:
+        """What the channels regulated on a chemistry make of its last test
+        in a reeftank aquarium: the dose proposed, confirmed, or a test to
+        do again (reeftank's dose advisors; ids are
+        ``<did>:<channel>:<token>``).
+
+        Only the pumps placed in that aquarium answer. Reeftank asks right
+        after recording a test: it is taken in here if the change of the
+        sensor has not brought it yet, the answer does not depend on which
+        comes first.
+        """
+        advices: list[dict[str, Any]] = []
+        changed = False
+        for did in sorted({did for did, _ in self.heads()}):
+            channels = self._regulated_channels(did, parameter)
+            if not channels:
+                continue
+            own = self.reeftank_chemistry(did, parameter)
+            if own is None or own.attributes.get("aquarium") != aquarium_id:
+                continue
+            changed = self._sync(did, parameter, own) or changed
+            for channel in channels:
+                # A dose changed on the pump since the proposal: it is worked
+                # out again, from the dose the channel has now
+                changed = self._repropose_if_moved(did, channel) or changed
+                state = self.head_state(did, channel)
+                advice = dose_advice(
+                    f"{did}:{channel}",
+                    state.status,
+                    state.proposal,
+                    self.current_dose(did, channel),
+                    self._pump_name(did),
+                    channel,
+                    self._supplement_name(did, channel),
+                )
+                if advice is not None:
+                    advices.append(advice)
+        if changed:
+            await self.store.async_save()
+            self.store.notify()
+        return advices
+
+    async def async_apply_advice(self, advice_id: str) -> dict[str, Any]:
+        """Send the dose an advice proposed to the pump, if it is still the
+        pending proposal of its channel (``stale`` otherwise: nothing sent).
+
+        @raise ValueError: the table of the channel cannot hold the dose
+        """
+        ident, token = split_advice_id(advice_id)
+        did, _sep, number = ident.rpartition(":")
+        channel = int(number) if number.isdigit() else 0
+        if (did, channel) not in self.heads():
+            return {"applied": False, "status": "unknown"}
+        state = self.head_state(did, channel)
+        proposal = state.proposal
+        refused = apply_verdict(
+            state.status, proposal, token, self.current_dose(did, channel)
+        )
+        if refused is not None or proposal is None:
+            # Not the dose the user was shown: nothing is sent
+            if self._repropose_if_moved(did, channel):
+                await self._async_changed(did)
+            return {"applied": False, "status": refused or "stale"}
+        dose = await self.async_apply(did, channel)
+        if proposal.confirmed:
+            # Nothing to send: the current dose was the right one
+            return {"applied": False, "status": "confirmed", "dose": dose}
+        return {"applied": True, "status": "applied", "dose": dose}
+
     # ---- status ----------------------------------------------------------
 
     def missing(self, did: str, channel: int) -> list[str]:
@@ -980,3 +1094,56 @@ def get_regulator(coordinator: Any) -> DoseRegulator | None:
     """The regulator of a coordinator, None without a dosing pump."""
     regulator = getattr(coordinator, "regulation", None)
     return regulator if isinstance(regulator, DoseRegulator) else None
+
+
+# =============================================================================
+# Dose advisor (reeftank asks what dose a test leads to)
+# =============================================================================
+
+
+def _regulators(hass: HomeAssistant) -> dict[str, DoseRegulator]:
+    """The regulators of the entries holding a dosing pump, by entry id."""
+    found: dict[str, DoseRegulator] = {}
+    for entry_id, coordinator in (hass.data.get(DOMAIN) or {}).items():
+        regulator = get_regulator(coordinator)
+        if regulator is not None:
+            found[str(entry_id)] = regulator
+    return found
+
+
+@callback
+def async_register_advisor(hass: HomeAssistant) -> None:
+    """Offer the dose advice of the Reefdoser channels to reeftank.
+
+    Reeftank (optional, nothing imported from it) asks the advisors
+    registered in ``hass.data[DOSE_ADVISORS]`` what to make of a test it
+    records, and sends back the advice the user accepted. Ids are
+    ``<entry id>:<did>:<channel>:<token>``.
+    """
+
+    async def advise(aquarium_id: str, parameter: str) -> list[dict[str, Any]]:
+        advices: list[dict[str, Any]] = []
+        for entry_id, regulator in _regulators(hass).items():
+            for advice in await regulator.async_advise(aquarium_id, parameter):
+                advices.append({**advice, "id": f"{entry_id}:{advice['id']}"})
+        return advices
+
+    async def apply(advice_id: str) -> dict[str, Any]:
+        entry_id, _sep, own = advice_id.partition(":")
+        regulator = _regulators(hass).get(entry_id)
+        if regulator is None:
+            return {"applied": False, "status": "unknown"}
+        return await regulator.async_apply_advice(own)
+
+    hass.data.setdefault(DOSE_ADVISORS, {})[DOMAIN] = {
+        "advise": advise,
+        "apply": apply,
+    }
+
+
+@callback
+def async_unregister_advisor(hass: HomeAssistant) -> None:
+    """Withdraw the advisor once no dosing pump is left."""
+    advisors = hass.data.get(DOSE_ADVISORS)
+    if isinstance(advisors, dict) and not _regulators(hass):
+        cast(dict[str, Any], advisors).pop(DOMAIN, None)
