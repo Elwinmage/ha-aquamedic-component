@@ -1,16 +1,28 @@
 # English version of aquamedic_alerts.fr.yaml (kept structurally identical).
 #
-# Version: 0.1.0
+# Version: 0.2.0
 # Changelog:
+#   0.2.0 - Recipients are now notify entities (a phone, a notify group, any
+#           other notify entity) and notify actions typed by name, instead
+#           of the mobile_app device picker: a replaced phone is changed in
+#           one place, the group. Phones keep `tag` and `channel`. The
+#           device picker still works but is deprecated. A recipient that
+#           no longer exists is left out and reported in a persistent
+#           notification.
+#           Fix: no alert was ever raised. The entities were collected
+#           with `device_entities('aquamedic')`, which takes a device
+#           id and returned nothing; `integration_entities` is used.
+#           An alert that lasts now rings the phone once (`alert_once`)
+#           instead of at every 5-minute run.
 #   0.1.0 - Initial release. Watches hardware faults (7 Fault_* flags),
 #           unreachable devices, offline pumps and overdue maintenance
 #           (`button.*` whose `reef_role` starts with `maint_`, the same
 #           contract as ha-reefbeat-component).
 
 blueprint:
-  name: Aqua Medic watch (aquamedic) — v0.1.0
+  name: Aqua Medic watch (aquamedic) — v0.2.0
   description: >
-    **Version 0.1.0** — Notifications for the Aqua Medic devices of the
+    **Version 0.2.0** — Notifications for the Aqua Medic devices of the
     `aquamedic` integration.
 
 
@@ -48,17 +60,31 @@ blueprint:
       name: Notification targets
       icon: mdi:bell-outline
       input:
-        notify_devices:
-          name: Mobile devices to notify
+        notify_targets:
+          name: Recipients
           description: >
-            Select the device(s) that will receive notifications. Only
-            phones/tablets registered through the Home Assistant Companion
-            app are listed. One notification is sent per device; a unique
-            tag per (device, alert type) is added so new notifications
-            replace older ones instead of stacking.
+            Who receives the notifications: a phone running the Home Assistant
+            app, a notify group (the Group helper), or any other notify
+            entity. A group is opened up into its members, so a replaced phone
+            is changed once, in the group. A phone still gets `tag` and
+            `channel`, so a new alert replaces the previous one; the other
+            entities get the title and the message. Phones are listed from
+            Home Assistant 2026.5 on.
+          default: []
           selector:
-            device:
-              integration: mobile_app
+            entity:
+              domain: notify
+              multiple: true
+        notify_actions:
+          name: Notify actions (optional)
+          description: >
+            For what is not a notify entity, typed by name: a group declared
+            in `configuration.yaml` (`notify.family`), or a phone on an older
+            Home Assistant (`notify.mobile_app_my_phone`). Each one receives
+            `tag` and `channel` as well.
+          default: []
+          selector:
+            text:
               multiple: true
         notify_channel:
           name: Android channel (optional)
@@ -138,6 +164,24 @@ blueprint:
           default: true
           selector: { boolean: {} }
 
+    legacy_section:
+      name: Former setting
+      icon: mdi:history
+      collapsed: true
+      input:
+        notify_devices:
+          name: Mobile devices (deprecated)
+          description: >
+            Still notified, so that an automation made with an earlier version
+            keeps working. Pick your phones in the recipients above, then
+            empty this list: a replaced phone is a new device here, and this
+            picker will go away in a later version.
+          default: []
+          selector:
+            device:
+              integration: mobile_app
+              multiple: true
+
 trigger:
   - platform: time_pattern
     minutes: "/5"
@@ -146,6 +190,8 @@ variables:
   notify_fault: !input notify_fault
   notify_offline: !input notify_offline
   notify_maintenance: !input notify_maintenance
+  notify_targets: !input notify_targets
+  notify_actions: !input notify_actions
   notify_devices: !input notify_devices
   notify_channel: !input notify_channel
   fault_exclude: !input fault_exclude
@@ -158,12 +204,9 @@ variables:
 action:
   - alias: "Collect all entities from aquamedic devices"
     variables:
-      ents: >
-        {%- set res = [] -%}
-        {%- for d in device_entities('aquamedic') -%}
-          {%- set res = res + [d] -%}
-        {%- endfor -%}
-        {{ res }}
+      # integration_entities, not device_entities: the latter takes a device
+      # id, and returned nothing when given the name of the integration.
+      ents: "{{ integration_entities('aquamedic') | list }}"
 
   - alias: "Build the alerts list"
     variables:
@@ -265,6 +308,66 @@ action:
     if:
       - "{{ alerts | length > 0 }}"
     then:
+      - alias: "Resolve the recipients"
+        variables:
+          notify_plan: >-
+            {%- set ns = namespace(phones=[], typed=[], entities=[], missing=[]) -%}
+
+            {#- Notify entities, groups opened up into their members. A phone is
+                told apart by its integration, and its action is named the way
+                Home Assistant names it: from the device name the app registered
+                (`name`), never from a rename made in the UI (`name_by_user`). -#}
+            {%- set targets = [notify_targets] if notify_targets is string
+                              else notify_targets -%}
+            {%- for e in targets if states[e] is none -%}
+              {%- set ns.missing = ns.missing + [e] -%}
+            {%- endfor -%}
+            {%- for e in expand(targets) | map(attribute='entity_id') | list -%}
+              {%- set entry = config_entry_id(e) -%}
+              {%- set phone = device_attr(e, 'name') -%}
+              {%- if entry and phone
+                    and config_entry_attr(entry, 'domain') == 'mobile_app' -%}
+                {%- set ns.phones = ns.phones
+                      + ['notify.' ~ ('mobile_app_' ~ phone) | slugify] -%}
+              {%- else -%}
+                {%- set ns.entities = ns.entities + [e] -%}
+              {%- endif -%}
+            {%- endfor -%}
+
+            {#- Deprecated device picker, still honoured. -#}
+            {%- for d in notify_devices -%}
+              {%- set phone = device_attr(d, 'name') -%}
+              {%- if phone -%}
+                {%- set ns.phones = ns.phones
+                      + ['notify.' ~ ('mobile_app_' ~ phone) | slugify] -%}
+              {%- else -%}
+                {%- set ns.missing = ns.missing + [d] -%}
+              {%- endif -%}
+            {%- endfor -%}
+
+            {#- Notify actions typed by name, with or without `notify.`. -#}
+            {%- for raw in ([notify_actions] if notify_actions is string
+                            else notify_actions) -%}
+              {%- set name = raw | trim -%}
+              {%- if name -%}
+                {%- set ns.typed = ns.typed
+                      + [name if name.startswith('notify.') else 'notify.' ~ name] -%}
+              {%- endif -%}
+            {%- endfor -%}
+
+            {{ {'actions': (ns.phones + ns.typed) | unique | list,
+                'entities': ns.entities | unique | list,
+                'missing': ns.missing | unique | list} }}
+      - alias: "Report the recipients that no longer exist"
+        if:
+          - "{{ notify_plan.missing | count > 0 }}"
+        then:
+          - service: persistent_notification.create
+            continue_on_error: true
+            data:
+              notification_id: "reef_recipients_{{ this.entity_id }}"
+              title: "{{ this.attributes.friendly_name }}"
+              message: "These recipients no longer exist in Home Assistant and are not notified any more: {{ notify_plan.missing | join(', ') }}. Edit this automation and choose your recipients again."
       - repeat:
           for_each: "{{ alerts }}"
           sequence:
@@ -277,26 +380,30 @@ action:
                 # Unique tag per (device, alert type) so notifications
                 # replace each other instead of stacking.
                 notif_tag: "aquamedic_{{ repeat.item.device }}_{{ repeat.item.type }}"
-            - alias: "Dispatch to each selected mobile device"
+            - alias: "Notify the notify entities"
+              if:
+                - "{{ notify_plan.entities | count > 0 }}"
+              then:
+                - service: notify.send_message
+                  continue_on_error: true
+                  target:
+                    entity_id: "{{ notify_plan.entities }}"
+                  data:
+                    title: "{{ title }}"
+                    message: "{{ message }}"
+            - alias: "Notify the phones and the notify actions"
               repeat:
-                for_each: "{{ notify_devices }}"
+                for_each: "{{ notify_plan.actions }}"
                 sequence:
-                  - variables:
-                      # We use `name` (the device name as the OS reported it
-                      # at registration time) and NOT `name_by_user`: the notify
-                      # service slug is frozen at install time and ignores later
-                      # user renames in HA.
-                      mobile_slug: >-
-                        {{ (device_attr(repeat.item, 'name')
-                            or repeat.item) | slugify }}
-                  - service: "notify.mobile_app_{{ mobile_slug }}"
+                  - service: "{{ repeat.item }}"
+                    continue_on_error: true
                     data:
                       title: "{{ title }}"
                       message: "{{ message }}"
                       data: >-
-                        {{
-                          {
-                            'tag': notif_tag,
-                            'channel': notify_channel
-                          } if notify_channel else {'tag': notif_tag}
-                        }}
+                        {#- alert_once: the check repeats every five minutes
+                            for as long as the alert lasts, the phone should
+                            ring only once. -#}
+                        {%- set extra = {'tag': notif_tag, 'alert_once': true} -%}
+                        {{ dict(extra, channel=notify_channel)
+                           if notify_channel else extra }}
