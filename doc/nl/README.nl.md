@@ -94,8 +94,14 @@ De ReefTech-projecten grijpen in elkaar: de integraties brengen uw apparatuur in
   <tr>
     <td><img src="https://raw.githubusercontent.com/Elwinmage/reef-colorimeter/main/icon.png" width="64" alt="reef-colorimeter" /></td>
     <td>🧪<br /><a href="https://github.com/Elwinmage/reef-colorimeter"><b>reef-colorimeter</b></a></td>
-    <td>Een 3D-geprinte kamer en een ESP32-S3-camera die colorimetrische watertests (nitraat, nitriet, jodium…) lezen in plaats van het oog, zelfstandig of vanuit Home Assistant. Waarden vastgelegd in ha-reeftank-component, met hun trend en de dosis die een ReefDose of Reefdoser EVO in geassisteerd doseren ervan voorstelt, toegepast na uw ja.</td>
-    <td>ha-reeftank-component, en ha-reefbeat-component of ha-aquamedic-component voor geassisteerd doseren</td>
+    <td>🚧 <b>In ontwikkeling.</b> Een 3D-geprinte kamer en een ESP32-S3-camera die colorimetrische watertests (nitraat, nitriet, jodium…) lezen in plaats van het oog, zelfstandig of vanuit Home Assistant. Waarden vastgelegd in ha-reeftank-component, met hun trend en de dosis die een ReefDose, Reefdoser EVO of Chihiros-pomp in geassisteerd doseren ervan voorstelt, toegepast na uw ja.</td>
+    <td>ha-reeftank-component, en ha-reefbeat-component of ha-aquamedic-component voor geassisteerd doseren (Red Sea, Aqua Medic)</td>
+  </tr>
+  <tr>
+    <td><img src="https://raw.githubusercontent.com/Elwinmage/reef-co2-scrubber/main/icon.png" width="64" alt="reef-co2-scrubber" /></td>
+    <td>🫧<br /><a href="https://github.com/Elwinmage/reef-co2-scrubber"><b>reef-co2-scrubber</b></a></td>
+    <td>🚧 <b>In ontwikkeling.</b> Een 3D-geprinte CO₂-scrubber met recirculatie (natronkalk): de lucht uit de beker van de afschuimer gaat weer door de natronkalk in plaats van de kamer in. Met een waterafscheider en opvolging in Home Assistant: verbruik van de natronkalk gezien door een camera, luchtstroom en niveau van de afscheider, een eigen Lovelace-kaart en een blueprint voor de drie meldingen.</td>
+    <td>zelfstandig: de Lovelace-kaart en de blueprint zitten erbij</td>
   </tr>
   <tr>
     <td><img src="https://raw.githubusercontent.com/Elwinmage/ha-reef-blueprints/main/icon.png" width="64" alt="ha-reef-blueprints" /></td>
@@ -129,6 +135,7 @@ Wordt uw apparaat niet ondersteund? Neem contact met mij op.
 | Aqua Medic DC Runner (oud / vermoedelijk) | | `DC_Runner` | `8879684725d14066922374e50889f893` | 🧪 |
 | Aqua Medic Reefdoser EVO 5 (doseerpomp met 5 kanalen) | <img alt="Reefdoser EVO 5" src="../img/reefdoser_evo5.png" width="200" /> | `Reef_Doser5` | `0c50e51476964bc18bf8efd9a7b5fc87` | ✅ |
 | Aqua Medic Reefdoser EVO 3 (doseerpomp met 3 kanalen) | <img alt="Reefdoser EVO 3" src="../img/reefdoser_evo3.png" width="200" /> | `Reef_Doser3` | `87c15434fa4b4f18a83e79e8890f2843` | ✅ |
+| Aqua Medic Reefdoser EVO 1 (doseerpomp met 1 kanaal) | <img alt="Reefdoser EVO 1" src="https://raw.githubusercontent.com/Elwinmage/ha-reef-card/main/src/img/aquamedic/am-reefdoser-evo1.png" width="110" /> | – | – | 🧪 |
 
 > De **opvoerpomp** en de **skimmerpomp** van de DC Runner delen dezelfde firmware en dezelfde Gizwits-product key. Ze bieden een identieke set datapoints (gecontroleerd aan de hand van twee onafhankelijke opnames van echte apparaten) en worden door hetzelfde codepad afgehandeld — de twee rijen hierboven zijn hetzelfde apparaat met een andere pompkop. In Home Assistant verschijnen ze allebei als model *DC Runner*; gebruik de alias van het apparaat om te zien welke pomp welke is.
 >
@@ -369,7 +376,7 @@ ReefTank kan de kanalen ook vragen wat een vastgelegde test betekent (`reeftank.
 
 ## Met ha-reef-card
 
-[ha-reef-card](https://github.com/Elwinmage/ha-reef-card) toont elke pomp op uw dashboard: haar snelheid op de afbeelding, de fouten die ze meldt, het water dat ze verplaatst en haar programma met tijdvakken, dat u vanuit de kaart bewerkt (via `aquamedic.set_schedule`). Een DC Runner wordt als opvoerpomp of als skimmerpomp getoond, volgens de rol die in de integratie is opgegeven. Zie de [Aqua Medic-pagina](https://github.com/Elwinmage/ha-reef-card/blob/main/doc/en/aquamedic.md#aqua-medic) van de kaart (in het Engels).
+[ha-reef-card](https://github.com/Elwinmage/ha-reef-card) toont elke pomp op uw dashboard: haar snelheid op de afbeelding, de fouten die ze meldt, het water dat ze verplaatst en haar programma met tijdvakken, dat u vanuit de kaart bewerkt (via `aquamedic.set_schedule`). Een DC Runner wordt als opvoerpomp of als skimmerpomp getoond, volgens de rol die in de integratie is opgegeven. Zie de [Aqua Medic-pagina](https://github.com/Elwinmage/ha-reef-card/blob/main/doc/nl/aquamedic.nl.md#aqua-medic) van de kaart (in het Engels).
 
 <!-- maintenance-section:start -->
 
