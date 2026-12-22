@@ -359,6 +359,9 @@
       },
       "regulation_reagent": {
         "name": "Reagente utilizzato canale {channel}"
+      },
+      "regulation_reagent_left": {
+        "name": "Residuo nella siringa da 1 mL canale {channel}"
       }
     },
     "binary_sensor": {

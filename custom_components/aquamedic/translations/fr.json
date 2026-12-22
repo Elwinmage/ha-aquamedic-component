@@ -383,6 +383,9 @@
       },
       "regulation_reagent": {
         "name": "Réactif utilisé canal {channel}"
+      },
+      "regulation_reagent_left": {
+        "name": "Reste dans la seringue de 1 mL canal {channel}"
       }
     },
     "binary_sensor": {

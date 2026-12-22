@@ -383,6 +383,9 @@
       },
       "regulation_reagent": {
         "name": "Kanal {channel} Verbrauchtes Reagenz"
+      },
+      "regulation_reagent_left": {
+        "name": "Kanal {channel} Rest in der 1-mL-Spritze"
       }
     },
     "binary_sensor": {

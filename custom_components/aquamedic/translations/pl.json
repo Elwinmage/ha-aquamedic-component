@@ -336,6 +336,9 @@
       },
       "regulation_reagent": {
         "name": "Zużyty odczynnik kanału {channel}"
+      },
+      "regulation_reagent_left": {
+        "name": "Pozostało w strzykawce 1 mL kanału {channel}"
       }
     },
     "binary_sensor": {

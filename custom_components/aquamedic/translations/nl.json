@@ -359,6 +359,9 @@
       },
       "regulation_reagent": {
         "name": "Kanaal {channel} verbruikt reagens"
+      },
+      "regulation_reagent_left": {
+        "name": "Kanaal {channel} rest in de spuit van 1 mL"
       }
     },
     "binary_sensor": {

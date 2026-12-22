@@ -162,6 +162,7 @@ REGULATION_KEYS: dict[str, set[str]] = {
         "regulation_correction_days",
         "regulation_measurement",
         "regulation_reagent",
+        "regulation_reagent_left",
     },
     "button": {"regulation_record", "regulation_apply", "regulation_dismiss"},
     "sensor": {

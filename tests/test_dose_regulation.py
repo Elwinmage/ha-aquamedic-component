@@ -748,7 +748,7 @@ async def _entities(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
 async def test_entities(hass: HomeAssistant, coordinator: Any) -> None:
     regulator, _clock = await _regulator(hass, coordinator)
     entities = await _entities(hass, coordinator)
-    assert len(entities) == 19
+    assert len(entities) == 20
     for entity in entities.values():
         entity.async_write_ha_state = lambda: None
         await entity.async_added_to_hass()
@@ -777,6 +777,12 @@ async def test_entities(hass: HomeAssistant, coordinator: Any) -> None:
     assert kit.current_option == label and reagent.available
     assert kit.extra_state_attributes["test_id"] == KIT
     assert reagent.native_max_value == WATER_TESTS[KIT].amounts()[1]
+    # What is left in the 1 mL syringe gives the reagent used
+    left = entities["regulation_reagent_left"]
+    assert left.available and left.native_value == 1.0
+    assert (left.native_min_value, left.native_max_value) == (0.0, 1.0)
+    await left.async_set_native_value(0.35)
+    assert left.native_value == 0.35 and reagent.native_value == 0.65
     unverified = next(
         t for t, w in WATER_TESTS.items() if w.parameter == "kh" and not w.verified
     )

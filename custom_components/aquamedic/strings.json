@@ -383,6 +383,9 @@
       },
       "regulation_reagent": {
         "name": "Channel {channel} reagent used"
+      },
+      "regulation_reagent_left": {
+        "name": "Channel {channel} left in the 1 mL syringe"
       }
     },
     "binary_sensor": {
