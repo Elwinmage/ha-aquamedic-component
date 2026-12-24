@@ -196,11 +196,11 @@ async def test_assisted_flow(hass: HomeAssistant, coordinator: Any) -> None:
     clock.advance(days=7)
     await regulator.async_record(DOSER_DID, 1, 7.3)
     assert state.status == "proposal" and state.proposal is not None
-    assert state.proposal.dose == 23  # whole mL
+    assert state.proposal.dose == 21  # whole mL
     assert state.details["last_proposal"]["consumption"] == pytest.approx(2.1)
-    assert await regulator.async_apply(DOSER_DID, 1) == 23
+    assert await regulator.async_apply(DOSER_DID, 1) == 21
     payload = coordinator.async_control.call_args.args[1]
-    assert [d["amount_ml"] for d in decode_table(payload["CH1SWTime"])] == [12, 11]
+    assert [d["amount_ml"] for d in decode_table(payload["CH1SWTime"])] == [11, 10]
     coordinator.async_request_refresh.assert_awaited()
     assert state.history[-1]["action"] == "applied"
 

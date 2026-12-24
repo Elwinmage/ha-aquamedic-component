@@ -86,6 +86,7 @@ from .regulation_core import (
     reeftank_factor,
     reeftank_linked,
     split_advice_id,
+    usual_interval,
 )
 from .supplements import supplement_by_uid
 
@@ -898,6 +899,7 @@ class DoseRegulator:
             at=self.now(),
             max_dose=MAX_DAILY_DOSE_ML,
             step=DOSE_STEP,
+            test_days=usual_interval(same),
         )
         state.proposal = (
             proposal if proposal_worth_it(proposal) else confirmation(proposal)
